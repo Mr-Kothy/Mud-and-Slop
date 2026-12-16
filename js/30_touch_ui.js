@@ -87,4 +87,4 @@ window.openSettings=function(){
  box.append(music,lab('Styl hudby'),styRow,sfxb,ambb,fxb,txb,fastb,gl,row);body.insertBefore(box,body.children[1]||null);
 };
 })();
-document.head.appendChild(Object.assign(document.createElement('script'),{src:'js/31_world_update.js'}));
+for(const f of ['js/31_world_update.js','js/32_popup_fix.js']){const s=document.createElement('script');s.src=f;s.async=false;document.head.appendChild(s);}
