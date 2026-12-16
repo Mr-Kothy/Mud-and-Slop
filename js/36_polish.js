@@ -57,4 +57,21 @@ try{const o=rotateWorld;rotateWorld=function(dir){
 const fs=document.createElement('style');
 fs.textContent='#tutorial-box{font-family:inherit;font-size:12px;line-height:1.5}#tutorial-box h4{font-size:13px;font-variant:small-caps;letter-spacing:.045em}#tutorial-box .tut-n,#tutorial-box .tut-wait{font-size:11px}#hud-labels div{font-family:inherit!important}#game-dialog{font-size:13px}';
 document.head.appendChild(fs);
+
+// --- tutoriál: průběžně ukazuje, co je vybráno a proč se tady (ne)dá stavět ---
+fs.textContent+='#tutorial-box .tut-hover{font-size:11px;color:#c9b88f;margin-bottom:8px;min-height:1.5em}';
+setInterval(()=>{try{
+ const b=document.getElementById('tutorial-box');if(!b||!state.tutorial||b.style.display==='none')return;
+ let h=b.querySelector('.tut-hover');
+ if(!h){h=document.createElement('div');h.className='tut-hover';b.insertBefore(h,b.querySelector('.tut-actions'));}
+ const tool=state.tool;let txt;
+ if(!tool||tool==='inspect')txt='Nástroj není vybraný. Vyber stavbu v panelu.';
+ else if(tool==='demolish')txt='Vybráno: Zbourat.';
+ else{
+  const name=(TOOLS.find(d=>d.id===tool)||{}).name||tool;
+  if(!hoverTile)txt='Vybráno: '+name+'.';
+  else{const why=whyNot(hoverTile.x,hoverTile.y,tool);txt='Vybráno: '+name+(why?' · tady nejde: '+why:' · tady jde stavět ✓');}
+ }
+ if(h.textContent!==txt)h.textContent=txt;
+}catch(e){}},250);
 })();
