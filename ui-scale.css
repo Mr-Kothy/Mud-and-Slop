@@ -1,1 +1,2 @@
-#topbar,#sidebar,#founding{zoom:1.2}
+#topbar,#sidebar{zoom:1.2}
+#founding{left:50vw;transform:translateX(-50%) scale(1.2);transform-origin:50% 0;flex-direction:row-reverse}
