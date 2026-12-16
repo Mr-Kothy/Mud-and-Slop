@@ -73,12 +73,12 @@ window.openSettings=function(){
  const lab=t=>{const d=document.createElement('div');d.className='settings-label';d.textContent=t;return d;};
  const music=toggle('Hudba',()=>settings.music,()=>{settings.music=!settings.music;saveSettings();if(settings.music)startMusic();else stopMusic();});
  const styRow=document.createElement('div');styRow.className='grid-levels';
- const sty=[['barok','Baroknní'],['klidna','Klidná']].map(([k,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{settings.musicStyle=k;saveSettings();paintSty();stopMusic();if(settings.music)startMusic();};styRow.append(b);return [k,b];});
+ const sty=[['barok','Barokní'],['klidna','Klidná']].map(([k,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{settings.musicStyle=k;saveSettings();paintSty();stopMusic();if(settings.music)startMusic();};styRow.append(b);return [k,b];});
  const paintSty=()=>sty.forEach(([k,b])=>{const on=(settings.musicStyle==='klidna')===(k==='klidna');b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});paintSty();
  const sfxb=toggle('Zvukové efekty',()=>settings.sfx!==false,()=>{settings.sfx=settings.sfx===false;saveSettings();sfx('complete');});
  const ambb=toggle('Zvuky okolí',()=>settings.ambient!==false,()=>{settings.ambient=settings.ambient===false;saveSettings();});
  const fxb=toggle('Animace přírody',()=>settings.fx!==false,()=>{settings.fx=settings.fx===false;saveSettings();});
- const txb=toggle('Textury terénu'+(terrainAtlas.ok?'':' (chýbí terrain_atlas.png)'),()=>settings.terrainTex!==false&&terrainAtlas.ok,()=>{settings.terrainTex=settings.terrainTex===false;saveSettings();});
+ const txb=toggle('Textury terénu'+(terrainAtlas.ok?'':' (chybí terrain_atlas.png)'),()=>settings.terrainTex!==false&&terrainAtlas.ok,()=>{settings.terrainTex=settings.terrainTex===false;saveSettings();});
  const fastb=toggle('Úsporná grafika',()=>fastGraphics(),()=>{settings.fastGraphics=!fastGraphics();saveSettings();});
  const gl=lab(''),row=document.createElement('div');row.className='grid-levels';
  const paintGrid=()=>{gl.textContent='Mřížka: '+GRID_NAMES[settings.grid];[...row.children].forEach((b,i)=>{b.classList.toggle('active',i===settings.grid);b.setAttribute('aria-pressed',String(i===settings.grid));});};
@@ -87,3 +87,4 @@ window.openSettings=function(){
  box.append(music,lab('Styl hudby'),styRow,sfxb,ambb,fxb,txb,fastb,gl,row);body.insertBefore(box,body.children[1]||null);
 };
 })();
+document.head.appendChild(Object.assign(document.createElement('script'),{src:'js/31_world_update.js'}));
