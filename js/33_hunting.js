@@ -80,9 +80,10 @@ function bfs(sx,sy,goal,max){
   }
   return null;
 }
-function smokeAt(t){
-  return neighbors(t.x,t.y).map(n=>root(n)).find(r=>r&&r.building==='smoke'&&!r.burning&&!(r.construction<100)&&(r.stock||0)<=72);
-}
+const storeOK=(r,b)=>r&&r.building===b&&!r.burning&&!(r.construction<100)&&(r.stock||0)<=72;
+const storeAt=b=>t=>neighbors(t.x,t.y).map(n=>root(n)).find(r=>storeOK(r,b));
+function storeNear(t){return storeAt('salting')(t)||storeAt('smoke')(t);}
+function findStore(x,y,max){return bfs(x,y,storeAt('salting'),max)||bfs(x,y,storeAt('smoke'),max);}
 function move(h,dt){
   h.moving=false;let left=dt*SPEED;
   while(left>0&&h.path&&h.i<h.path.length){
@@ -136,8 +137,8 @@ function step(t,h,dt,eff){
     h.cool-=dt*Math.max(.3,eff);if(h.cool>0)return;
     const prey=(state.herds||[]).filter(q=>!q.claim&&!q.dead&&man(t.x,t.y,Math.round(q.x),Math.round(q.y))<=HUNT_R).sort((p,q)=>man(t.x,t.y,p.x,p.y)-man(t.x,t.y,q.x,q.y));
     if(!prey.length){h.cool=4;return;}
-    if(!bfs(t.x,t.y,smokeAt,45)){
-      if(!t.noStoreAlert){t.noStoreAlert=true;showToast('Lovec nemá kam odnést kořist: chybí dosažitelné uzenářství s volným místem.',t,true);}
+    if(!findStore(t.x,t.y,45)){
+      if(!t.noStoreAlert){t.noStoreAlert=true;showToast('Lovec nemá kam odnést kořist: chybí dosažitelná solírna nebo uzenářství s volným místem.',t,true);}
       h.cool=MONTH_TIME*.4;return;
     }
     t.noStoreAlert=false;
@@ -181,19 +182,19 @@ function step(t,h,dt,eff){
     h.timer-=dt;if(h.timer>0)return;
     if(a){h.meat=a.kind==='boar'?10:8;a.remove=true;}
     h.preyId=null;
-    const p=bfs(Math.round(h.x),Math.round(h.y),smokeAt,60);
+    const p=findStore(Math.round(h.x),Math.round(h.y),60);
     if(p){h.s='deliver';setPath(h,p);}else{h.s='stuck';h.timer=3;}
     return;
   }
   if(h.s==='stuck'){
     h.timer-=dt;if(h.timer>0)return;
-    const p=bfs(Math.round(h.x),Math.round(h.y),smokeAt,60);
+    const p=findStore(Math.round(h.x),Math.round(h.y),60);
     if(p){h.s='deliver';setPath(h,p);}else h.timer=3;
     return;
   }
   if(h.s==='deliver'){
     if(!move(h,dt))return;
-    const s=smokeAt(getTile(Math.round(h.x),Math.round(h.y)));
+    const s=storeNear(getTile(Math.round(h.x),Math.round(h.y)));
     if(s){s.stock=Math.min(80,(s.stock||0)+h.meat);h.meat=0;goHome(t,h);}
     else{h.s='stuck';h.timer=1;}
     return;
@@ -218,4 +219,5 @@ drawWildlife=function(list){
       ctx.strokeStyle='#e8dcb4';ctx.lineWidth=Math.max(1,z);ctx.beginPath();ctx.moveTo(a.x,a.y+7*z);ctx.lineTo(b.x,b.y+7*z);ctx.stroke();}
   }
 };
+window.MS_walk={bfs,passable,SOFT};
 })();
