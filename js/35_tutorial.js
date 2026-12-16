@@ -1,0 +1,81 @@
+
+// Tutoriál: samostatné tlačítko v hlavním menu; stavby se odemykají krok za krokem.
+(function(){
+const done=t=>t&&t.building&&!(t.construction<100);
+const all=()=>state.grid.flat();
+const has=(id)=>all().some(t=>t.building===id&&!t.owner&&done(t));
+const count=(id)=>all().filter(t=>t.building===id&&!t.owner).length;
+const STEPS=[
+ {title:'Vítej v osadě',tools:[],manual:true,text:'Povedeš malé město v pohraničí. Mapu posouváš tažením myši, přibližuješ kolečkem a natáčíš tlačítky v horní liště. Vpravo nahoře je pauza a rychlost času. Nic nespěchá: hru můžeš kdykoli pozastavit, číst a pak pokračovat. Stavby se ti budou odemykat postupně.'},
+ {title:'Palác',tools:['palace'],text:'Začni palácem, sídlem správy a městskou pokladnou. První je zdarma. V panelu Počáteční stavby vyber Palác a klikni na volné rovné místo (zabere 2 × 2 pole). Odtud budou vycházet stavitelé.',done:()=>count('palace')>0,hint:'postav palác'},
+ {title:'Sklad',tools:['palace','yard'],text:'Sklad drží dřevo a kámen. Také je zdarma a převezme startovní zásoby. Každá stavba se platí groši z pokladny a navíc dřevem a kamenem ze skladu, takže bez skladu se nic dalšího nepostaví.',done:()=>count('yard')>0,hint:'postav sklad'},
+ {title:'Cesty',tools:['road'],text:'Cesty jsou páteř města. Stavitelé, vozy i pracovníci chodí po nich. Vyber Cestu a tažením propoj palác se skladem. Cesta musí sousedit se stranou budovy.',done:()=>{const p=all().find(t=>t.building==='palace'),y=all().find(t=>t.building==='yard');return p&&y&&hasRoadAccess(p.x,p.y)&&hasRoadAccess(y.x,y.y);},hint:'napoj palác i sklad na cestu'},
+ {title:'První domy',tools:['house'],text:'Domy stav nejvýše dva kroky od cesty. Lidé přicházejí branou na okraji mapy a obydlí je, jakmile je dům hotový. Postav tři domy. Stavba chvíli trvá; čas si můžeš zrychlit tlačítkem rychlosti.',done:()=>count('house')>=3,hint:'postav tři domy'},
+ {title:'Voda',tools:['well'],text:'Lidé potřebují vodu. Studna zásobuje domy do čtyř polí kolem sebe. Bez vody se domy nerozvíjejí do vyšších stupňů.',done:()=>has('well'),hint:'dokonči studnu'},
+ {title:'Hospodářství a pole',tools:['farm','field'],text:'Hospodářství 1 × 1 vyrábí potraviny. Pole k němu stavíš do dvou polí od něj, tažením jich můžeš položit víc. Před stavbou polí si v nabídce zvol plodinu. Sklizeň vozí hospodářství samo.',done:()=>count('farm')>0&&count('field')>=3,hint:'hospodářství a aspoň tři pole'},
+ {title:'Sýpka',tools:['granary'],text:'Sýpka skladuje jídlo a převezme startovní zásoby. V zimě lidé jedí víc a zásoby se kazí, proto sýpky plň včas.',done:()=>has('granary'),hint:'dokonči sýpku'},
+ {title:'Tržiště',tools:['market'],text:'Jídlo samo domů nedojde. Tržiště si bere zásoby ze sýpky a obchůzkami je roznáší do domů v okolí. Postav ho blízko domů a napoj na cestu.',done:()=>has('market'),hint:'dokonči tržiště'},
+ {title:'Lidé a práce',tools:[],manual:true,text:'Nahoře vidíš počet obyvatel a poměr pracovníků k pracovním místům. Dílny a sklady potřebují lidi z domů v okolí; čím dál dům leží, tím menší docházka. Panel u zvolené budovy ukazuje, co jí chybí.'},
+ {title:'Dřevo a kámen',tools:['wood','quarry'],text:'Dřevorubec stojí u lesa a u cesty, kamenolom na skále s cestou vedle. Vozí materiál do skladu. Kdo má dost dřeva a kamene, může stavět víc. Pokud na mapě les nebo skála chybí, krok přeskoč.',done:()=>has('wood'),hint:'dokonči dřevorubce',skip:true},
+ {title:'Lovecká chata',tools:['hunt'],text:'Lovecká chata může stát na libovolném volném rovném poli, i bez cesty. Lovec chodí s lukem na jeleny a kance do pěti polí od chaty a maso nosí do solírny nebo uzenářství. Zvěř se drží u svého domova a po čase se tam obnoví.',done:()=>has('hunt'),hint:'dokonči chatu lovců',skip:true},
+ {title:'Solná huť a Solírna',tools:['saltworks','salting'],text:'Solná huť vaří sůl, Solírna z čerstvého masa a soli dělá solené maso. Maso dozraje v sudu a hotové jídlo se odveze do sýpky. Obě budovy potřebují cestu u stavby.',done:()=>has('saltworks')&&has('salting'),hint:'dokonči obě budovy',skip:true},
+ {title:'Daně, zima, požáry',tools:['taxoffice','watch','chapel'],manual:true,text:'Domy platí daně, které vybírá odní úřad. Strážnice hlídá proti požáru a kaple posiluje víru. V kalendáři nahoře sleduj roční období: zima zvyšuje spotřebu jídla. Teď si můžeš stavby vyzkoušet.'},
+ {title:'Hotovo',tools:null,manual:true,final:true,text:'Základy znáš. Teď se odemknou všechny stavby a můžeš hrát volně. Další mapy najdeš v nabídce Kampaň nebo Volná hra.'}
+];
+function allowed(step){
+ const set=new Set(['demolish']);
+ for(let i=0;i<=step;i++){const s=STEPS[i];if(!s)break;if(s.tools===null)return null;for(const t of s.tools)set.add(t);}
+ return set;
+}
+const origTB=toolBlock;
+toolBlock=function(id,hasR){
+ const tu=state&&state.tutorial;
+ if(tu&&!editorMode){const a=allowed(tu.step);if(a&&!a.has(id)&&id!=='demolish')return {hide:true,reason:null};}
+ return origTB(id,hasR);
+};
+const origShow=showFront;
+showFront=function(){
+ origShow();
+ const st=document.querySelector('#front-content .front-stack');if(!st||st.querySelector('#front-tutorial'))return;
+ const b=document.createElement('button');b.id='front-tutorial';b.textContent='Tutoriál';b.onclick=startTutorial;
+ st.insertBefore(b,st.querySelector('#front-play')||st.firstChild);
+};
+function startTutorial(){
+ startMission(null,0);
+ state.tutorial={step:0};state.speed=1;
+ enter();
+}
+function enter(){try{buildToolUI();refreshAvailability(true);}catch(e){}render(true);}
+const css=document.createElement('style');
+css.textContent='#tutorial-box{position:absolute;left:12px;top:12px;width:330px;max-width:calc(100% - 24px);z-index:40;background:#252219;color:#eee2ca;border:1px solid #a18b64;padding:10px 12px;font:13px/1.45 Georgia,serif;box-shadow:0 2px 10px rgba(0,0,0,.45)}#tutorial-box h4{margin:2px 0 6px;font-size:15px;color:#e6c068}#tutorial-box .tut-n{font-size:11px;color:#b8a888}#tutorial-box p{margin:0 0 8px}#tutorial-box .tut-wait{font-size:12px;color:#c9b88f;margin-bottom:8px}#tutorial-box .tut-actions{display:flex;gap:6px;flex-wrap:wrap}#tutorial-box button{font:inherit;font-size:12px;padding:3px 9px;cursor:pointer}';
+document.head.appendChild(css);
+let shown=-1;
+function box(){
+ let b=document.getElementById('tutorial-box');
+ if(!b){b=document.createElement('div');b.id='tutorial-box';(document.getElementById('canvas-wrap')||document.body).appendChild(b);}
+ return b;
+}
+function endTutorial(){state.tutorial=null;shown=-1;const b=document.getElementById('tutorial-box');if(b)b.remove();enter2();}
+function enter2(){try{buildToolUI();refreshAvailability(true);}catch(e){}}
+function advance(){state.tutorial.step++;if(state.tutorial.step>=STEPS.length){endTutorial();return;}try{sfx('click');}catch(e){}enter();}
+function render(force){
+ const tu=state.tutorial;if(!tu)return;
+ if(!force&&shown===tu.step)return;
+ shown=tu.step;const s=STEPS[tu.step],b=box();
+ b.innerHTML=`<div class="tut-n">Tutoriál · krok ${tu.step+1} / ${STEPS.length}</div><h4>${s.title}</h4><p>${s.text}</p>`+(s.manual?'':`<div class="tut-wait" id="tut-wait">Splň úkol: ${s.hint}.</div>`)+'<div class="tut-actions"></div>';
+ const act=b.querySelector('.tut-actions');
+ const mk=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=fn;act.appendChild(x);};
+ if(s.manual)mk(s.final?'Dokončit tutoriál':'Dál',advance);else if(s.skip)mk('Přeskočit krok',advance);
+ if(!s.final)mk('Ukončit tutoriál',endTutorial);
+}
+setInterval(()=>{
+ try{
+  const tu=state&&state.tutorial,f=document.getElementById('tutorial-box');
+  if(!tu||frontOpen()){if(f)f.style.display='none';return;}
+  if(f)f.style.display='';
+  render(false);
+  const s=STEPS[tu.step];if(s&&!s.manual&&s.done&&s.done())advance();
+ }catch(e){}
+},500);
+if(frontOpen())showFront();
+})();
