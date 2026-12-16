@@ -19,7 +19,7 @@ const STEPS=[
  {title:'Dřevo a kámen',tools:['wood','quarry'],text:'Dřevorubec stojí u lesa a u cesty, kamenolom na skále s cestou vedle. Vozí materiál do skladu. Kdo má dost dřeva a kamene, může stavět víc. Pokud na mapě les nebo skála chybí, krok přeskoč.',done:()=>has('wood'),hint:'dokonči dřevorubce',skip:true},
  {title:'Lovecká chata',tools:['hunt'],text:'Lovecká chata může stát na libovolném volném rovném poli, i bez cesty. Lovec chodí s lukem na jeleny a kance do pěti polí od chaty a maso nosí do solírny nebo uzenářství. Zvěř se drží u svého domova a po čase se tam obnoví.',done:()=>has('hunt'),hint:'dokonči chatu lovců',skip:true},
  {title:'Solná huť a Solírna',tools:['saltworks','salting'],text:'Solná huť vaří sůl, Solírna z čerstvého masa a soli dělá solené maso. Maso dozraje v sudu a hotové jídlo se odveze do sýpky. Obě budovy potřebují cestu u stavby.',done:()=>has('saltworks')&&has('salting'),hint:'dokonči obě budovy',skip:true},
- {title:'Daně, zima, požáry',tools:['taxoffice','watch','chapel'],manual:true,text:'Domy platí daně, které vybírá odní úřad. Strážnice hlídá proti požáru a kaple posiluje víru. V kalendáři nahoře sleduj roční období: zima zvyšuje spotřebu jídla. Teď si můžeš stavby vyzkoušet.'},
+ {title:'Daně, zima, požáry',tools:['taxoffice','watch','chapel'],manual:true,text:'Domy platí daně, které vybírá berní úřad. Strážnice hlídá proti požáru a kaple posiluje víru. V kalendáři nahoře sleduj roční období: zima zvyšuje spotřebu jídla. Teď si můžeš stavby vyzkoušet.'},
  {title:'Hotovo',tools:null,manual:true,final:true,text:'Základy znáš. Teď se odemknou všechny stavby a můžeš hrát volně. Další mapy najdeš v nabídce Kampaň nebo Volná hra.'}
 ];
 function allowed(step){
@@ -47,12 +47,22 @@ function startTutorial(){
 }
 function enter(){try{buildToolUI();refreshAvailability(true);}catch(e){}render(true);}
 const css=document.createElement('style');
-css.textContent='#tutorial-box{position:absolute;left:12px;top:12px;width:330px;max-width:calc(100% - 24px);z-index:40;background:#252219;color:#eee2ca;border:1px solid #a18b64;padding:10px 12px;font:13px/1.45 Georgia,serif;box-shadow:0 2px 10px rgba(0,0,0,.45)}#tutorial-box h4{margin:2px 0 6px;font-size:15px;color:#e6c068}#tutorial-box .tut-n{font-size:11px;color:#b8a888}#tutorial-box p{margin:0 0 8px}#tutorial-box .tut-wait{font-size:12px;color:#c9b88f;margin-bottom:8px}#tutorial-box .tut-actions{display:flex;gap:6px;flex-wrap:wrap}#tutorial-box button{font:inherit;font-size:12px;padding:3px 9px;cursor:pointer}';
+css.textContent='#tutorial-box{position:absolute;left:12px;bottom:56px;width:330px;max-width:calc(100% - 24px);z-index:40;background:#252219;color:#eee2ca;border:1px solid #a18b64;padding:10px 12px;font:13px/1.45 Georgia,serif;box-shadow:0 2px 10px rgba(0,0,0,.45)}#tutorial-box h4{margin:2px 0 6px;font-size:15px;color:#e6c068}#tutorial-box .tut-n{font-size:11px;color:#b8a888;cursor:grab;padding-bottom:4px;touch-action:none}#tutorial-box .tut-n:active{cursor:grabbing}#tutorial-box p{margin:0 0 8px}#tutorial-box .tut-wait{font-size:12px;color:#c9b88f;margin-bottom:8px}#tutorial-box .tut-actions{display:flex;gap:6px;flex-wrap:wrap}#tutorial-box button{font:inherit;font-size:12px;padding:3px 9px;cursor:pointer}';
 document.head.appendChild(css);
 let shown=-1;
 function box(){
  let b=document.getElementById('tutorial-box');
- if(!b){b=document.createElement('div');b.id='tutorial-box';(document.getElementById('canvas-wrap')||document.body).appendChild(b);}
+ if(!b){b=document.createElement('div');b.id='tutorial-box';(document.getElementById('canvas-wrap')||document.body).appendChild(b);
+  try{const p=JSON.parse(localStorage.getItem('ms_tut_pos')||'null');if(p){b.style.left=p[0]+'px';b.style.top=p[1]+'px';b.style.bottom='auto';}}catch(e){}
+  b.addEventListener('pointerdown',e=>{
+   if(!e.target.classList.contains('tut-n'))return;
+   const r=b.getBoundingClientRect(),w=b.parentElement.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+   b.setPointerCapture(e.pointerId);
+   const move=ev=>{const x=Math.max(0,Math.min(w.width-b.offsetWidth,ev.clientX-w.left-dx)),y=Math.max(0,Math.min(w.height-40,ev.clientY-w.top-dy));b.style.left=x+'px';b.style.top=y+'px';b.style.bottom='auto';};
+   const up=()=>{b.removeEventListener('pointermove',move);b.removeEventListener('pointerup',up);try{localStorage.setItem('ms_tut_pos',JSON.stringify([parseFloat(b.style.left),parseFloat(b.style.top)]));}catch(e){}};
+   b.addEventListener('pointermove',move);b.addEventListener('pointerup',up);
+  });
+ }
  return b;
 }
 function endTutorial(){state.tutorial=null;shown=-1;const b=document.getElementById('tutorial-box');if(b)b.remove();enter2();}
@@ -62,7 +72,7 @@ function render(force){
  const tu=state.tutorial;if(!tu)return;
  if(!force&&shown===tu.step)return;
  shown=tu.step;const s=STEPS[tu.step],b=box();
- b.innerHTML=`<div class="tut-n">Tutoriál · krok ${tu.step+1} / ${STEPS.length}</div><h4>${s.title}</h4><p>${s.text}</p>`+(s.manual?'':`<div class="tut-wait" id="tut-wait">Splň úkol: ${s.hint}.</div>`)+'<div class="tut-actions"></div>';
+ b.innerHTML=`<div class="tut-n" title="Tažením přesuneš okno">⠿ Tutoriál · krok ${tu.step+1} / ${STEPS.length}</div><h4>${s.title}</h4><p>${s.text}</p>`+(s.manual?'':`<div class="tut-wait" id="tut-wait">Splň úkol: ${s.hint}.</div>`)+'<div class="tut-actions"></div>';
  const act=b.querySelector('.tut-actions');
  const mk=(label,fn)=>{const x=document.createElement('button');x.textContent=label;x.onclick=fn;act.appendChild(x);};
  if(s.manual)mk(s.final?'Dokončit tutoriál':'Dál',advance);else if(s.skip)mk('Přeskočit krok',advance);
