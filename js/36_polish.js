@@ -31,4 +31,30 @@ window.showFreeMaps=function(){
  for(const b of c.querySelectorAll('[data-free]'))b.onclick=()=>startMission(null,Number(b.dataset.free));
  c.querySelector('#cg-gen').onclick=showCustomGen;c.querySelector('#cg-load').onclick=()=>chooseScenario(false);c.querySelector('#front-back').onclick=showFront;
 };
+// --- název hry, číslo buildu ---
+const GAME_NAME='Purkrabí',BUILD='0.113';
+document.title=GAME_NAME;
+const brand=c=>{
+ for(const h of c.querySelectorAll('h1'))if(/Mud and Slop/.test(h.textContent))h.textContent=GAME_NAME;
+ const l=c.querySelector('.front-logo');if(l)l.setAttribute('aria-label','Logo hry '+GAME_NAME);
+ const v=c.querySelector('.game-ver');if(v)v.textContent='build '+BUILD;
+ return c;
+};
+{const o=frontButtons;frontButtons=function(h){return brand(o(h));};}
+{const c=document.getElementById('front-content');if(c)brand(c);}
+
+// --- otáčení mapy: zvěř, lovci a vozíky se po otočení srovnají ---
+try{const o=rotateWorld;rotateWorld=function(dir){
+ const W=mapW,H=mapH,mp=(x,y)=>dir>0?[H-1-y,x]:[y,W-1-x];
+ o(dir);
+ for(const a of state.herds||[]){if(a.hx!==undefined)[a.hx,a.hy]=mp(a.hx,a.hy);a.claim=null;}
+ for(const r of state.respawns||[])[r.x,r.y]=mp(r.x,r.y);
+ state.carriers=[];
+ for(const row of state.grid)for(const t of row)if(t.hunter)delete t.hunter;
+};}catch(e){}
+
+// --- jednotné písmo a velikosti: 10 / 11 / 12 / 13 ---
+const fs=document.createElement('style');
+fs.textContent='#tutorial-box{font-family:inherit;font-size:12px;line-height:1.5}#tutorial-box h4{font-size:13px;font-variant:small-caps;letter-spacing:.045em}#tutorial-box .tut-n,#tutorial-box .tut-wait{font-size:11px}#hud-labels div{font-family:inherit!important}#game-dialog{font-size:13px}';
+document.head.appendChild(fs);
 })();
