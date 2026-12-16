@@ -1,4 +1,4 @@
-const GAME_BUILD2='0.110';
+const GAME_BUILD2='0.111';
 (function(){
 {const o=frontButtons;frontButtons=function(h){const c=o(h);const v=c.querySelector('.game-ver');if(v)v.textContent='build '+GAME_BUILD2;return c;};}
 const cv0=document.querySelector('#front-content .game-ver');if(cv0)cv0.textContent='build '+GAME_BUILD2;
@@ -36,4 +36,26 @@ window.storageOverlay=function(){used=0;try{inner();}finally{for(let i=used;i<el
  if(founding){const t=getTile(gx,gy);if(bad){const why=whyNot(gx,gy,tool);if(why)showToast(why);}else if(t&&t.building===tool)showToast((tool==='yard'?'Sklad':'Palác')+' je postavený. Napoj ho cestou.');}
  return r;
 };}
+const has=b=>state.grid.flat().some(q=>q.building===b&&!q.owner);
+function siteWhy(t){
+ const block=[],slow=[],base=costs[t.building]||[0,0],ex=t.siteExtra||[0,0],need=[base[0]+ex[0],base[1]+ex[1]];
+ const guild=guildRef(),pal=palaceRef();
+ if(!pal&&!guild)block.push('chybí palác, odkud vycházejí stavitelé');
+ if(!hasRoadAccess(t.x,t.y))block.push('staveniště nemá přilehlou cestu');
+ if(!t.matsOk&&(need[0]||need[1])){
+  const [wd,st]=materials();
+  if(!yards().length)block.push(state.grid.flat().some(q=>q.building==='yard'&&!(q.construction<100)&&!q.burning)?'sklad nemá navázaný na cestu':'chybí sklad');
+  else{
+   if(wd<need[0])block.push('ve skladech je '+Math.floor(wd)+' dřeva, potřeba '+need[0]+(has('wood')?'':' – postav dřevorubce'));
+   if(st<need[1])block.push('ve skladech je '+Math.floor(st)+' kamene, potřeba '+need[1]+(has('quarry')?'':' – postav kamenolom'));
+  }
+ }
+ if(t.building==='house'&&!(t.settlers>0)&&!guild)block.push('bez cechu stavitelů staví domy jen osadníci, a ti ještě nedorazili');
+ if(guild&&guild.staff!==undefined&&guild.staff<.3)slow.push('cech stavitelů má jen '+Math.round(guild.staff*100)+' % docházky');
+ let s='';
+ if(block.length){const m=block.join('; ');s+='<br><strong>Proč se nestaví:</strong> '+m.charAt(0).toUpperCase()+m.slice(1)+'.';}
+ if(slow.length){const m=slow.join('; ');s+='<br><strong>Zpomaluje:</strong> '+m.charAt(0).toUpperCase()+m.slice(1)+'.';}
+ return s;
+}
+{const o=siteInfo;siteInfo=function(t){let s=o(t);if(t&&t.building&&t.building!=='jobsite'&&t.construction<100){try{s+=siteWhy(t);}catch{}}return s;};}
 })();
