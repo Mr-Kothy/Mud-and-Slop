@@ -83,7 +83,7 @@ try{
 const CAMPAIGN_INTRO='<p>Pán Barnabáš dostal od krále listinu k osídlení pohraničí. Dvanáct kapitol můžeš hrát postupně nebo samostatně. Pokud hru ještě neznáš, v hlavním menu najdeš Tutoriál.</p><h3>Tipy do hry</h3><ul>'
  +'<li>Začni palácem a skladem. Jsou zdarma a sklad převezme startovní dřevo a kámen. Sýpku můžeš postavit později; převezme startovní jídlo.</li>'
  +'<li>Stavby vyrůstají postupně, staví je stavitelé z paláce. Dej jim k cíli napojenou cestu.</li>'
- +'<li>Domy musí stát nejýše dva kroky od cesty. Dřevorubec potřebuje les do tří kroků a cestu vedle, lom skálu a cestu vedle.</li>'
+ +'<li>Domy musí stát nejýš dva kroky od cesty. Dřevorubec potřebuje les do tří kroků a cestu vedle, lom skálu a cestu vedle.</li>'
  +'<li>Lovecká chata cestu nepotřebuje: stojí na volné rovině a lovec chodí s lukem na jeleny a kance do pěti polí. Zvěř se drží u svého domova a po čase se tam obnoví.</li>'
  +'<li>Solná huť vaří sůl, Solírna z masa a soli dělá solené maso, které zraje v sudu a pak jde do sýpky. Obě stavby potřebují cestu a odemknou se ve třetí kapitole.</li>'
  +'<li>Pole stavíš do dvou políček od hospodářství (je to 1 × 1) a nemají žádný limit. Podobně fungují pastviny u ovčína, výběhy u vepřína a úlů u včelína.</li>'
@@ -92,4 +92,7 @@ const CAMPAIGN_INTRO='<p>Pán Barnabáš dostal od krále listinu k osídlení p
  +'<li>Milníky odemykají další stavby. Panský dvorec přijde s první osadou (100 obyvatel).</li>'
  +'<li>Mapu otáčíš tlačítky nahoře a kliknutím na zprávu v logu skočíš na místo události.</li></ul>';
 try{const o=showCampaign;showCampaign=function(){o();const i=document.querySelector('#front-content .campaign-intro');if(i)i.innerHTML=CAMPAIGN_INTRO;};}catch(e){}
+
+// --- mobilní rozhraní ---
+{const s=document.createElement('script');s.src='js/37_mobile.js';s.async=false;document.head.appendChild(s);}
 })();
