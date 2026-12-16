@@ -21,3 +21,4 @@ function showCustomGen(){
  c.querySelector('#cg-go').onclick=()=>{const v=id=>Number(c.querySelector('#cg-'+id).value);customGen={size:v('size'),river:v('river'),forest:v('forest'),rock:v('rock'),fertile:v('fertile')};try{startMission(null,v('base'));}finally{customGen=null;}};
 }
 function showFreeMaps(){const c=frontButtons(`<h1>Volná hra</h1><div class="front-stack">${mapModes.map(([n,d],i)=>`<button data-free="${i}">${n}<br><small>${d}</small></button>`).join('')}<button id="custom-play">Vlastní mapa</button><button id="front-back">Zpět</button></div>`);for(const b of c.querySelectorAll('[data-free]'))b.onclick=()=>startMission(null,Number(b.dataset.free));c.querySelector('#custom-play').onclick=showCustomGen;c.querySelector('#front-back').onclick=showFront;}
+document.head.appendChild(Object.assign(document.createElement('script'),{src:'js/30_touch_ui.js'}));
