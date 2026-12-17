@@ -1,5 +1,5 @@
 
-// Základní pravidla a úpravy rozhraní: palác = 5 stálých obyvatel, pořadí úvodních staveb, jednotné menu, popup skladů, sjednocené výěry, mobilní zásuvky, generátory map.
+// Základní pravidla a úpravy rozhraní: palác = 5 stálých obyvatel, pořadí úvodních staveb, jednotné menu, popup skladů, sjednocené výběry, mobilní zásuvky, generátory map.
 (function(){
 const FREE=5;
 const oGE=getEconomyStats;
@@ -61,23 +61,22 @@ openPauseMenu=function(){
  showFront();
 };
 {const o=flushHud;flushHud=function(){const r=o.apply(this,arguments);if(frontOpen())for(const el of document.querySelectorAll('#hud-labels > *'))el.hidden=true;return r;};}
-if(typeof showCustomGen==='function'){
- const oCG=showCustomGen;
- showCustomGen=function(){
-  oCG.apply(this,arguments);
-  const c=document.getElementById('front-content'),el=c&&c.querySelector('#cg-river'),v=c&&c.querySelector('#cg-v-river');
-  if(!el||!v)return;
-  const names=['Potok','Říčka','Řeka'],upd=()=>{v.textContent=names[Number(el.value)]||el.value;};
-  el.addEventListener('input',upd);upd();
-  const lab=c.querySelector('label[for="cg-river"]');if(lab&&lab.firstChild&&lab.firstChild.nodeType===3)lab.firstChild.textContent='Řeka: ';
- };
-}
+setInterval(()=>{
+ const c=document.getElementById('front-content');if(!c)return;
+ const g=c.querySelector('.map-grid');
+ if(g&&g.dataset.t!=='1'){g.dataset.t='1';g.style.gridTemplateColumns='1fr 1fr';g.style.gridAutoFlow='column';g.style.gridTemplateRows='repeat('+Math.ceil(mapModes.length/2)+',auto)';}
+ const r=c.querySelector('.cg-opts[data-k="river"]');
+ if(r&&r.dataset.t!=='1'){r.dataset.t='1';[...r.querySelectorAll('button')].forEach((b,i)=>{b.textContent=['Potok','Říčka','Řeka'][i]||b.textContent;});}
+ const base=c.querySelector('.cg-opts[data-k="base"]');
+ if(base&&base.dataset.t!=='1'){base.dataset.t='1';base.style.display='grid';base.style.gridTemplateColumns='1fr 1fr';}
+},200);
 
 
 // --- generátory map: Kamenité vrchoviny (půlka mapy rovná), Rozdělená řekou, Stolová hora ---
-mapModes.push(['Rozdělená řekou','Řeka dělí krajinu naplůl a stáčí se do rohu. Přes ni vedou mosty.',[6,9]]);
+mapModes.push(['Rozdělená řekou','Řeka dělí krajinu napůl a stáčí se do rohu. Přes ni vedou mosty.',[6,9]]);
 mapModes.push(['Stolová hora','Velká plošina uprostřed s několika přístupovými svahy.',[6,9]]);
 mapModes[2][1]='Vyšší hřbety a lomy; polovina mapy je rovná plocha ke stavění.';
+const MODE_RIVER=mapModes.findIndex(m=>m[0]==='Rozdělená řekou'),MODE_MESA=mapModes.findIndex(m=>m[0]==='Stolová hora');
 const genRnd=()=>{let s=(state.seed>>>0)||1;return()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);};
 const genParams=()=>{const g=typeof customGen!=='undefined'?customGen:null;return {river:g?g.river:0,forest:g?g.forest:50,rock:g?g.rock:50,fertile:g?g.fertile:50};};
 const allTiles=()=>state.grid.flat();
@@ -195,7 +194,7 @@ initMap=function(seed){
  const r=oIM(seed);
  try{
   if(missionId===null&&!editorMode){
-   if(freeMode===2)rockyHalf();else if(freeMode===4)genRiver();else if(freeMode===5)genMesa();
+   if(freeMode===2)rockyHalf();else if(freeMode===MODE_RIVER)genRiver();else if(freeMode===MODE_MESA)genMesa();
   }
  }catch(e){try{console.error(e);}catch(_){}}
  return r;
@@ -240,11 +239,10 @@ window.storageOverlay=function(){used=0;try{popup();}finally{for(let i=used;i<el
 
 // --- sjednocený vzhled vybraných tlačítek (jemná zlatohnědá místo zelené) ---
 const st=document.createElement('style');
-const SEL=['.settings-box button.active','.tool-btn.active','#categories button.active','#topbar button.active','#topbar .icon-btn.active','#game-dialog button.active','.grid-levels button.active','#views button.active','#crop-menu button.active','#field-menu button.active','#stall-menu button.active','#founding button.active','#quick button.active'];
+const SEL=['.settings-box button.active','.tool-btn.active','#categories button.active','#topbar button.active','#topbar .icon-btn.active','#game-dialog button.active','.grid-levels button.active','#views button.active','#crop-menu button.active','#field-menu button.active','#stall-menu button.active','#founding button.active','#quick button.active','.cg-opts button.active'];
 st.textContent=SEL.map(s=>'body '+s).join(',')+'{background:#46391f!important;color:#f6e6bd!important;border-color:#bf9a45!important;box-shadow:inset 0 0 0 1px rgba(191,154,69,.45)!important;opacity:1!important}'
  +'body:not(.m-ui) #topbar .controls .m-extra{display:none!important}'
  +'body.front-open #toast{display:none!important}'
- +'.map-grid{grid-template-rows:repeat(3,auto)!important}'
  +'body.m-ui #m-back{display:none!important}'
  +'body.m-ui.drawer-r #sidebar{box-shadow:0 0 0 100vmax rgba(0,0,0,.5)!important}'
  +'body.m-ui.drawer-l #topbar .controls{box-shadow:0 0 0 100vmax rgba(0,0,0,.5)!important}';
@@ -258,5 +256,7 @@ document.addEventListener('pointerdown',e=>{
  B.classList.remove('drawer-l','drawer-r');
  e.stopPropagation();e.preventDefault();
 },true);
+const BUILD_NOW='0.115';
+setInterval(()=>{const v=document.querySelector('#front-content .game-ver');if(v&&v.textContent!=='build '+BUILD_NOW)v.textContent='build '+BUILD_NOW;},250);
 if(frontOpen())showFront();
 })();
