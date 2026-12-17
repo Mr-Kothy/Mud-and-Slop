@@ -332,3 +332,7 @@ body.editing #topbar #calendar-btn{position:static;transform:none}
 #game-dialog{font-size:13px}
 
 #tutorial-box .tut-hover{font-size:11px;color:#c9b88f;margin-bottom:8px;min-height:1.5em}
+
+/* logo hry: na nízkých obrazovkách menší */
+@media (max-height:720px){.front-logo{width:76px}}
+@media (max-height:600px){.front-logo{width:56px;margin-bottom:0}}
