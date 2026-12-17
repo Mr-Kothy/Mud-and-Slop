@@ -1,4 +1,4 @@
-// Opravy po spojení modulů: editor map se spouští přímo, bez výběru obtížnosti.
+// Opravy po spojení modulů: editor map se spouští přímo, bez výběru obtížnosti; rybáři se po otáčení mapy srovnají.
 (function(){
 const o=showEditorStart;
 showEditorStart=function(){
@@ -9,5 +9,11 @@ showEditorStart=function(){
   initMap(null);buildToolUI();hideFront();setSpeed(1);
   editorMode=true;setSpeed(0);buildToolUI();
  };
+};
+const rot=rotateWorld;
+rotateWorld=function(){
+ const r=rot.apply(this,arguments);
+ for(const row of state.grid)for(const t of row)if(t.angler)delete t.angler;
+ return r;
 };
 })();
