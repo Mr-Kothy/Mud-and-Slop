@@ -1,5 +1,5 @@
 
-// Základní pravidla a úpravy rozhraní: palác = 5 stálých obyvatel, pořadí úvodních staveb, jednotné menu, popup skladů, sjednocené výběry, mobilní zásuvky, generátory map.
+// Základní pravidla a úpravy rozhraní: palác = 5 stálých obyvatel, pořadí úvodních staveb, jednotné menu, popup skladů, sjednocené výěry, mobilní zásuvky, generátory map.
 (function(){
 const FREE=5;
 const oGE=getEconomyStats;
@@ -40,25 +40,141 @@ function showFrontSettings(){
  const back=document.createElement('button');back.id='front-back';back.textContent='Zpět';back.onclick=showFront;slot.appendChild(back);
  gameDialog.hidden=true;
 }
+const AUTOKEY='hre_autosave_v1',METAKEY='hre_autosave_meta';
+let playSec=0,noAsk=false;
+function fmtTime(s){s=Math.floor(s||0);if(s<60)return '< 1 min';const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+' h '+String(m).padStart(2,'0')+' min':m+' min';}
+function autoMeta(){try{return JSON.parse(localStorage.getItem(METAKEY)||'null');}catch(e){return null;}}
+function hasAuto(){try{return !!localStorage.getItem(AUTOKEY);}catch(e){return false;}}
+function autosave(){
+ try{
+  if(!frontSession||demoMode||editorMode||state.tutorial||!state.grid||!state.grid.length)return;
+  localStorage.setItem(AUTOKEY,snapshot());
+  localStorage.setItem(METAKEY,JSON.stringify({sec:playSec,at:Date.now()}));
+ }catch(e){}
+}
+{const o=snapshot;snapshot=function(){const raw=o.apply(this,arguments);try{const d=JSON.parse(raw);d.playSec=playSec;return JSON.stringify(d);}catch(e){return raw;}};}
+{const o=restore;restore=function(raw){let ps=0;try{ps=JSON.parse(raw).playSec||0;}catch(e){}const ok=o.apply(this,arguments);if(ok)playSec=ps;return ok;};}
+setInterval(()=>{if(!document.hidden&&!frontOpen()&&frontSession&&!demoMode&&!editorMode)playSec++;},1000);
+setInterval(()=>{if(!document.hidden&&!frontOpen())autosave();},20000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave();});
+window.addEventListener('pagehide',autosave);
+function continueAuto(){
+ let raw=null;try{raw=localStorage.getItem(AUTOKEY);}catch(e){}
+ editorMode=false;state.tutorial=null;{const b=document.getElementById('tutorial-box');if(b)b.remove();}
+ if(raw&&restore(raw))hideFront();
+}
+
+// --- obtížnost při startu mapy (kromě tutoriálu) ---
+const DIFF={easy:['Lehká','2000 grošů a po 200 dřeva, kamene a jídla',2000,200],medium:['Střední','1000 grošů a po 100 dřeva, kamene a jídla',1000,100],hard:['Těžká','500 grošů a po 50 dřeva, kamene a jídla',500,50]};
+function askDifficulty(go){
+ document.getElementById('front').hidden=false;document.body.classList.add('front-open');gameDialog.hidden=true;
+ const c=frontButtons('<h1>Obtížnost</h1><div class="front-stack">'+Object.entries(DIFF).map(([k,v])=>'<button data-d="'+k+'">'+v[0]+'<br><small>'+v[1]+'</small></button>').join('')+'<button id="front-back">Zpět</button></div>');
+ for(const b of c.querySelectorAll('[data-d]'))b.onclick=()=>go(b.dataset.d);
+ c.querySelector('#front-back').onclick=showFront;
+}
+const oSM=startMission;
+startMission=function(){
+ if(noAsk){playSec=0;return oSM.apply(this,arguments);}
+ const args=arguments,cg=typeof customGen!=='undefined'?customGen:null;
+ askDifficulty(k=>{
+  const prev=typeof customGen!=='undefined'?customGen:null;customGen=cg;
+  try{oSM.apply(null,args);}finally{customGen=prev;}
+  const D=DIFF[k];state.gold=D[2];state.starter={timber:D[3],stone:D[3],food:D[3]};state.difficulty=k;playSec=0;
+  try{updateUI();}catch(e){}
+ });
+};
+
+// --- tipy do hry ---
+const TIPS=[
+ ['Začátek',[
+  'Nejdřív vybereš obtížnost. Lehká dává 2000 grošů a po 200 dřeva, kamene a jídla, střední 1000 a po 100, těžká 500 a po 50.',
+  'Tři úvodní stavby jsou zdarma a najdeš je v panelu Počáteční stavby v pořadí Palác, Sklad, Sýpka.',
+  'Palác je sídlo správy a městská pokladna (zabírá 2 × 2 pole). Vycházejí z něj stavitelé a dává městu 5 stálých obyvatel, kteří nikdy neodejdou.',
+  'Sklad převezme startovní dřevo a kámen, sýpka startovní jídlo. Stavby vyrůstají postupně a stavitelé k nim potřebují napojenou cestu.',
+  'Domy stav nejvýš dva kroky od cesty. Lidé přicházejí branou na okraji mapy.']],
+ ['Sklady a suroviny',[
+  'Sklad pojme dřevo, kámen, obilí a chmel: nejvýš 4 druhy a celkem 2000 jednotek.',
+  'Sýpka skladuje veškeré jídlo (obilí, chléb, uzeniny): nejvýš 4 druhy a celkem 1000 jednotek.',
+  'Když sklad nebo sýpka zboží nepřijme, vozík čeká na cestě a nad ním se objeví hlášení. Postav další sklad nebo sýpku.',
+  'Každá stavba se platí groši z pokladny a navíc dřevem a kamenem ze skladu. Bez skladu se nic dalšího nepostaví.',
+  'Najetím myši na sklad, sýpku, palác nebo hospodářství se ukáže malé okno s tím, co budova drží. Nulové položky se nezobrazují.']],
+ ['Bydlení a rozvoj',[
+  'Dům se rozvíjí po stupních. Z úrovně 0 na 1 stačí voda ze studny, z 1 na 2 potřebuje i chléb z tržiště. Další stupně chtějí kapli, ponocného, ovoce a další zboží.',
+  'Klikni na dům a panel ukáže, co mu právě chybí.',
+  'Studna zásobuje domy do čtyř polí kolem sebe.',
+  'Dílny a sklady potřebují pracovníky z domů v okolí. Čím dál dům leží, tím menší je docházka.',
+  'Nahoře vidíš počet obyvatel a poměr pracovníků k pracovním místům.']],
+ ['Jídlo a zima',[
+  'Sklizené obilí je rovnou jídlo a hospodářství ho vozí do sýpky. Část míří do mlýna na mouku.',
+  'Pekárna z mouky peče chléb a vozí ho do sýpky. Tržiště bere zásoby ze sýpky (chléb přednostně) a roznáší je do okolních domů.',
+  'Pole stavíš do dvou políček od hospodářství (je 1 × 1) a nemají limit. Podobně fungují pastviny u ovčína, výběhy u vepřína a úly u včelína.',
+  'V zimě rostou nároky na jídlo, proto plň sýpky včas. Roční období ukazuje kalendář nahoře.']],
+ ['Řemesla a příroda',[
+  'Dřevorubec potřebuje les do tří kroků a cestu vedle, lom skálu a cestu vedle.',
+  'Lovecká chata cestu nepotřebuje: stojí na volné rovině a lovec chodí s lukem na jeleny a kance do pěti polí. Zvěř se po čase obnoví.',
+  'Solná huť vaří sůl a Solírna z masa a soli dělá solené maso, které zraje v sudu a pak jde do sýpky. Obě potřebují cestu a odemknou se ve třetí kapitole.',
+  'Skály a kopce odstraní pracovní tábor, když je označíš nástrojem Zbourat.']],
+ ['Bezpečí města',[
+  'Strážnice s pracovníky pošle hlídku ke každému požáru v okruhu 10 polí. Hlídka doběhne k ohni i mimo cesty a uhasí ho. Rizika ukáže pohled Riziko požáru v nabídce Pohledy.',
+  'V přelidněných domech bez vody a jídla se šíří nemoc. Felčar obchází okolní ulice a léčí. Pohled Nemocnost ukáže, kde se nemoc šíří.',
+  'Zločin roste v přelidněných čtvrtích a tam, kde lidé hladoví. Rychtář s hlídkou ho potlačuje a pohled Zločin ukáže nejhorší čtvrti.',
+  'Domy platí daně, které vybírá berní úřad. Při vysokém zločinu odvádějí méně.']],
+ ['Mapy',[
+  'Kampaň má dvanáct kapitol, které můžeš hrát postupně nebo samostatně. Milníky odemykají další stavby; panský dvorec přijde s první osadou (100 obyvatel).',
+  'Volná hra nabízí 10 typů krajiny a Generátor map: velikost, řeku (Potok, Říčka, Řeka), lesy, skály a úrodnou půdu.',
+  'Kamenité vrchoviny mají polovinu mapy rovnou ke stavění a druhou polovinu s kopci a lomy.',
+  'Rozdělená řekou má řeku přes celou mapu, která zahýbá do rohu. Mezi břehy vede cesta s mostem.',
+  'Stolová hora má uprostřed vysokou plošinu se třemi přístupovými svahy. Cesty z okrajů končí u úpatí svahů, nahoru si cestu postavíš sám.']],
+ ['Ovládání a ukládání',[
+  'Mapu posouváš tažením myši, přibližuješ kolečkem a natáčíš tlačítky v horní liště. Kliknutím na zprávu v logu skočíš na místo události.',
+  'Vpravo nahoře je pauza a rychlost času. Pravým tlačítkem na rychlost zadáš libovolné číslo od 0 do 100.',
+  'Esc otevře Menu města; tlačítko Hlavní menu z něj vede do stejného menu jako po spuštění hry.',
+  'Hra se průběžně ukládá. Po zapnutí ji najdeš nahoře pod tlačítkem Pokračovat včetně času, který jsi na mapě strávil. Ručně ukládáš tlačítkem Uložit.',
+  'Na telefonu jsou k dispozici tlačítka Nabídka hry, Zprávy a Skrýt rozhraní.']]
+];
+function showTips(){
+ const html='<h1>Tipy do hry</h1><div class="campaign-wide campaign-intro">'+TIPS.map(([h,l])=>'<h3>'+h+'</h3><ul>'+l.map(x=>'<li>'+x+'</li>').join('')+'</ul>').join('')+'</div><button id="front-back">Zpět</button>';
+ const c=frontButtons(html);c.classList.remove('compact');
+ c.querySelector('#front-back').onclick=showFront;
+ const box=c.querySelector('.campaign-intro');if(box)box.dataset.t='1';
+}
+
+// --- společné hlavní menu ---
+function showFrontSettings(){
+ openSettings();
+ const box=document.querySelector('#game-dialog-body .settings-box');
+ const c=frontButtons('<h1>Nastavení</h1><div class="front-stack" id="front-set"></div>');
+ const slot=c.querySelector('#front-set');
+ if(box)slot.appendChild(box);
+ const back=document.createElement('button');back.id='front-back';back.textContent='Zpět';back.onclick=showFront;slot.appendChild(back);
+ gameDialog.hidden=true;
+}
 const oSF=showFront;
 showFront=function(){
+ autosave();
  oSF.apply(this,arguments);
  const c=document.getElementById('front-content'),st=c&&c.querySelector('.front-stack');
  if(!st||st.querySelector('#front-quit'))return;
- const cm=st.querySelector('#front-custom');if(cm)cm.textContent='Vlastní mapy';
+ const q=id=>st.querySelector('#'+id);
+ const cm=q('front-custom');if(cm)cm.textContent='Vlastní mapy';
+ let ret=q('front-return');
+ if(!ret&&hasAuto()){ret=document.createElement('button');ret.id='front-return';ret.textContent='Pokračovat';ret.onclick=continueAuto;st.appendChild(ret);}
+ if(ret){
+  const meta=autoMeta(),sec=frontSession?playSec:(meta&&meta.sec)||0,sp=document.createElement('span');
+  sp.textContent=fmtTime(sec);sp.style.cssText='position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:11px;opacity:.7';
+  ret.style.position='relative';ret.appendChild(sp);
+ }
+ const tb=q('front-tutorial');
+ if(tb){const orig=tb.onclick;tb.onclick=function(){noAsk=true;try{return orig&&orig.apply(this,arguments);}finally{noAsk=false;}};}
+ const tips=document.createElement('button');tips.id='front-tips';tips.textContent='Tipy do hry';tips.onclick=showTips;st.appendChild(tips);
  const sb=document.createElement('button');sb.id='front-settings';sb.textContent='Nastavení';sb.onclick=showFrontSettings;st.appendChild(sb);
  const b=document.createElement('button');b.id='front-quit';b.textContent='Konec hry';
  b.onclick=()=>{
   if(frontSession&&!confirm('Opravdu ukončit hru? Neuložený postup se ztratí.'))return;
-  window.close();setTimeout(()=>{location.replace('about:blank');},150);
+  autosave();window.close();setTimeout(()=>{location.replace('about:blank');},150);
  };
  st.appendChild(b);
-};
-const oOPM=openPauseMenu;
-openPauseMenu=function(){
- if(editorMode||(typeof editorReturn!=='undefined'&&editorReturn))return oOPM.apply(this,arguments);
- try{gameDialog.hidden=true;}catch(e){}
- showFront();
+ for(const id of ['front-return','front-save','front-load','front-tutorial','front-tips','front-play','front-free','front-editor','front-custom','front-settings','front-quit']){const el=q(id);if(el)st.appendChild(el);}
 };
 {const o=flushHud;flushHud=function(){const r=o.apply(this,arguments);if(frontOpen())for(const el of document.querySelectorAll('#hud-labels > *'))el.hidden=true;return r;};}
 setInterval(()=>{
@@ -67,6 +183,8 @@ setInterval(()=>{
  if(g&&g.dataset.t!=='1'){g.dataset.t='1';g.style.gridTemplateColumns='1fr 1fr';g.style.gridAutoFlow='column';g.style.gridTemplateRows='repeat('+Math.ceil(mapModes.length/2)+',auto)';}
  const r=c.querySelector('.cg-opts[data-k="river"]');
  if(r&&r.dataset.t!=='1'){r.dataset.t='1';[...r.querySelectorAll('button')].forEach((b,i)=>{b.textContent=['Potok','Říčka','Řeka'][i]||b.textContent;});}
+ const ci=c.querySelector('.campaign-intro');
+ if(ci&&ci.dataset.t!=='1'){ci.dataset.t='1';ci.innerHTML='<p>Pán Barnabáš dostal od krále listinu k osídlení pohraničí. Dvanáct kapitol můžeš hrát postupně nebo samostatně. Rady najdeš v hlavním menu pod Tipy do hry.</p>';}
  const base=c.querySelector('.cg-opts[data-k="base"]');
  if(base&&base.dataset.t!=='1'){base.dataset.t='1';base.style.display='grid';base.style.gridTemplateColumns='1fr 1fr';}
 },200);
@@ -243,6 +361,9 @@ const SEL=['.settings-box button.active','.tool-btn.active','#categories button.
 st.textContent=SEL.map(s=>'body '+s).join(',')+'{background:#46391f!important;color:#f6e6bd!important;border-color:#bf9a45!important;box-shadow:inset 0 0 0 1px rgba(191,154,69,.45)!important;opacity:1!important}'
  +'body:not(.m-ui) #topbar .controls .m-extra{display:none!important}'
  +'body.front-open #toast{display:none!important}'
+ +'#front-content .game-ver{display:none!important}'
+ +'#build-tag{display:none;position:fixed;left:10px;bottom:8px;font:10px Georgia,serif;color:#cdbb97;opacity:.45;pointer-events:none;z-index:60}'
+ +'body.front-open #build-tag{display:block}'
  +'body.m-ui #m-back{display:none!important}'
  +'body.m-ui.drawer-r #sidebar{box-shadow:0 0 0 100vmax rgba(0,0,0,.5)!important}'
  +'body.m-ui.drawer-l #topbar .controls{box-shadow:0 0 0 100vmax rgba(0,0,0,.5)!important}';
@@ -256,7 +377,7 @@ document.addEventListener('pointerdown',e=>{
  B.classList.remove('drawer-l','drawer-r');
  e.stopPropagation();e.preventDefault();
 },true);
-const BUILD_NOW='0.115';
-setInterval(()=>{const v=document.querySelector('#front-content .game-ver');if(v&&v.textContent!=='build '+BUILD_NOW)v.textContent='build '+BUILD_NOW;},250);
+const BUILD_NOW='0.116';
+{const tag=document.createElement('div');tag.id='build-tag';tag.textContent='build '+BUILD_NOW;document.body.appendChild(tag);}
 if(frontOpen())showFront();
 })();
