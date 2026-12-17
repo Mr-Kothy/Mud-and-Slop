@@ -153,6 +153,7 @@ function resourceModel(id,x,y,z){
 }
 function drawStocks(t,z){
  const b=t.building;if(t.construction<100||t.ruin)return;
+ if(b==='yard'||b==='granary')return drawPiles(t,z);
  const open=roofLift(t);if(b==='palace'&&!open)return;
  if(!STOCK_MODELS[b]&&!['farm','palace','market','stall'].includes(b))return;
  const rows=modelRows(t).filter(([,n])=>n>0);if(!rows.length)return;
@@ -160,6 +161,24 @@ function drawStocks(t,z){
  for(let r=0;r<Math.min(rows.length,5);r++){const [id,n]=rows[r];const p=gridPoint(K.e,t.x+w*(.26+r*.12),t.y+h*(open&&['granary','palace'].includes(b)?.56:.84),1);
   for(let j=Math.min(3,Math.ceil(n/20))-1;j>=0;j--)resourceModel(id,p[0]+j*5*z,p[1]-j*3.4*z,1.05*z);
  }
+}
+function drawPiles(t,z){
+ const b=t.building,K=KIT(t);
+ const src=b==='granary'?granaryRows(t):[['timber',t.timber],['stone',t.stone],['grain',t.grain],['hops',t.hops]];
+ const rows=src.map(([id,n])=>[id,Math.floor(n||0)]).filter(([,n])=>n>0);if(!rows.length)return;
+ const [w,h]=dims(b,t.rotation||0),slots=[];
+ if(b==='granary'){
+  const alongU=w>=h,len=(alongU?w:h)-.3,cols=Math.max(1,Math.floor(len/.24)+1),edge=(alongU?h:w);
+  for(let L=0;L<3;L++)for(let r=0;r<2;r++)for(let c=0;c<cols;c++){const a=.15+c*(len/Math.max(1,cols-1||1)),d=edge-.2+r*.22;slots.push(alongU?[a,d,L]:[d,a,L]);}
+ }else{
+  for(let L=0;L<2;L++)for(let i=0;i<6;i++)for(let j=0;j<6;j++)slots.push([.3+i*.28,.3+j*.28,L]);
+ }
+ let cnt=rows.map(([id,n])=>Math.max(1,Math.ceil(n/20))),tot=cnt.reduce((a,c)=>a+c,0);
+ if(tot>slots.length){cnt=cnt.map(c=>Math.max(1,Math.floor(c*slots.length/tot)));tot=cnt.reduce((a,c)=>a+c,0);while(tot>slots.length){const m=cnt.indexOf(Math.max(...cnt));cnt[m]--;tot--;}}
+ const items=[];let k=0;
+ rows.forEach(([id],ri)=>{for(let i=0;i<cnt[ri]&&k<slots.length;i++,k++){const [u,v,L]=slots[k];items.push([id,t.x+u,t.y+v,L]);}});
+ items.sort((a,c)=>(a[1]+a[2])-(c[1]+c[2])||a[3]-c[3]);
+ for(const [id,u,v,L] of items){const p=gridPoint(K.e,u,v,1);resourceModel(id,p[0],p[1]-L*3.6*z,1.0*z);}
 }
 function roadPlaza(t){
  const flat=q=>q?.building==='road'&&!q.bridge&&!q.defGate&&!q.gate&&!q.slope&&q.elevation===t.elevation;

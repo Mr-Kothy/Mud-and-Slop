@@ -62,8 +62,7 @@ document.getElementById('milestones').onclick=()=>milestoneOpen?closeDetail():mi
 function closeDetail(){animalDetail=null;calendarOpen=false;saintsOpen=false;detail.classList.remove('wide');milestoneOpen=false;detail.hidden=true;state.selected=null;focusedWalker=null;}
 document.getElementById('detail-close').onclick=closeDetail;
 
-// Stock counts remain available in the hover popup, not painted over roofs.
-{const draw=drawStocks;drawStocks=function(t,z){if(t.building!=='yard'&&t.building!=='granary')return draw(t,z);};}
+// Zásoby ve skladu a sýpce: 1 ikona na 20 jednotek (drawPiles v 15_building_render.js); přesné počty v popupu.
 
 // Preserve the parchment texture without the decorative rose.
 function drawMapBackdrop(){
