@@ -5,21 +5,33 @@ const done=t=>t&&t.building&&!(t.construction<100);
 const all=()=>state.grid.flat();
 const has=(id)=>all().some(t=>t.building===id&&!t.owner&&done(t));
 const count=(id)=>all().filter(t=>t.building===id&&!t.owner).length;
+const homes=()=>all().filter(t=>t.building==='house'&&!t.owner&&done(t)&&!t.burning);
+const pickHouse=near=>{
+ const hs=homes().sort((a,b)=>b.pop-a.pop);if(!hs.length)return null;
+ if(!near)return hs[0];
+ return hs.slice().sort((a,b)=>(Math.abs(a.x-near.x)+Math.abs(a.y-near.y))-(Math.abs(b.x-near.x)+Math.abs(b.y-near.y)))[0];
+};
 const STEPS=[
  {title:'Vítej v osadě',tools:[],manual:true,text:'Povedeš malé město v pohraničí. Mapu posouváš tažením myši, přibližuješ kolečkem a natáčíš tlačítky v horní liště. Vpravo nahoře je pauza a rychlost času. Nic nespěchá: hru můžeš kdykoli pozastavit, číst a pak pokračovat. Stavby se ti budou odemykat postupně.'},
  {title:'Palác',tools:['palace'],text:'Začni palácem, sídlem správy a městskou pokladnou. První je zdarma. V panelu Počáteční stavby vyber Palác a klikni na volné rovné místo (zabere 2 × 2 pole). Odtud budou vycházet stavitelé.',done:()=>count('palace')>0,hint:'postav palác'},
  {title:'Sklad',tools:['palace','yard'],text:'Sklad drží dřevo a kámen. Také je zdarma a převezme startovní zásoby. Každá stavba se platí groši z pokladny a navíc dřevem a kamenem ze skladu, takže bez skladu se nic dalšího nepostaví.',done:()=>count('yard')>0,hint:'postav sklad'},
  {title:'Cesty',tools:['road'],text:'Cesty jsou páteř města. Stavitelé, vozy i pracovníci chodí po nich. Vyber Cestu a tažením propoj palác se skladem. Cesta musí sousedit se stranou budovy.',done:()=>{const p=all().find(t=>t.building==='palace'),y=all().find(t=>t.building==='yard');return p&&y&&hasRoadAccess(p.x,p.y)&&hasRoadAccess(y.x,y.y);},hint:'napoj palác i sklad na cestu'},
  {title:'První domy',tools:['house'],text:'Domy stav nejvýš dva kroky od cesty. Lidé přicházejí branou na okraji mapy a obydlí je, jakmile je dům hotový. Postav tři domy. Stavba chvíli trvá; čas si můžeš zrychlit tlačítkem rychlosti.',done:()=>count('house')>=3,hint:'postav tři domy'},
- {title:'Voda',tools:['well'],text:'Lidé potřebují vodu. Studna zásobuje domy do čtyř polí kolem sebe. Bez vody se domy nerozvíjejí do vyšších stupňů.',done:()=>has('well'),hint:'dokonči studnu'},
- {title:'Hospodářství a pole',tools:['farm','field'],text:'Hospodářství 1 × 1 vyrábí potraviny. Pole k němu stavíš do dvou polí od něj, tažením jich můžeš položit víc. Před stavbou polí si v nabídce zvol plodinu. Sklizeň vozí hospodářství samo.',done:()=>count('farm')>0&&count('field')>=3,hint:'hospodářství a aspoň tři pole'},
- {title:'Sýpka',tools:['granary'],text:'Sýpka skladuje jídlo a převezme startovní zásoby. V zimě lidé jedí víc a zásoby se kazí, proto sýpky plň včas.',done:()=>has('granary'),hint:'dokonči sýpku'},
- {title:'Tržiště',tools:['market'],text:'Jídlo samo domů nedojde. Tržiště si bere zásoby ze sýpky a obchůzkami je roznáší do domů v okolí. Postav ho blízko domů a napoj na cestu.',done:()=>has('market'),hint:'dokonči tržiště'},
+ {title:'Voda',tools:['well'],text:'Lidé potřebují vodu. Studna zásobuje domy do čtyř polí kolem sebe. Voda ze studny je první podmínka rozvoje domu; bez ní zůstane dům na nejnižším stupni.',done:()=>has('well'),hint:'dokonči studnu'},
+ {title:'Hospodářství a pole',tools:['farm','field'],text:'Hospodářství 1 × 1 vyrábí potraviny. Pole k němu stavíš do dvou polí od něj, tažením jich můžeš položit víc. Před stavbou polí si v nabídce zvol plodinu. Sklizené obilí je rovnou jídlo a hospodářství ho vozí do sýpky; část míří do mlýna na mouku.',done:()=>count('farm')>0&&count('field')>=3,hint:'hospodářství a aspoň tři pole'},
+ {title:'Sýpka',tools:['granary'],text:'Sýpka skladuje jídlo: sklizené obilí, chléb i uzeniny. Všechno se počítá mezi jídlo. V zimě lidé jedí víc a zásoby se kazí, proto sýpky plň včas.',done:()=>has('granary'),hint:'dokonči sýpku'},
+ {title:'Tržiště',tools:['market'],text:'Jídlo samo domů nedojde. Tržiště si bere zásoby ze sýpky (chléb přednostně) a obchůzkami je roznáší do domů v okolí. Postav ho blízko domů a napoj na cestu.',done:()=>has('market'),hint:'dokonči tržiště'},
+ {title:'Mlýn a pekárna',tools:['mill','bakery'],text:'Obilí je jídlem hned po sklizni, ale na rozvoj domů je potřeba chléb. Mlýn mele obilí na mouku, pekárna z ní peče chléb a vozí ho do sýpky, odkud ho tržiště roznese. Postav obě budovy u cesty.',done:()=>has('mill')&&has('bakery'),hint:'dokonči mlýn i pekárnu'},
+ {title:'Rozvoj domů',tools:[],manual:true,text:'Domy se rozvíjejí po stupních. Z úrovně 0 na 1 stačí voda. Z úrovně 1 na 2 potřebuje dům vodu ze studny a chléb z tržiště. Další stupně chtějí kapli, ponocného, ovoce a další zboží. Klikni na dům a v panelu uvidíš, co mu právě chybí.'},
  {title:'Lidé a práce',tools:[],manual:true,text:'Nahoře vidíš počet obyvatel a poměr pracovníků k pracovním místům. Dílny a sklady potřebují lidi z domů v okolí; čím dál dům leží, tím menší docházka. Panel u zvolené budovy ukazuje, co jí chybí.'},
  {title:'Dřevo a kámen',tools:['wood','quarry'],text:'Dřevorubec stojí u lesa a u cesty, kamenolom na skále s cestou vedle. Vozí materiál do skladu. Kdo má dost dřeva a kamene, může stavět víc. Pokud na mapě les nebo skála chybí, můžeš pokračovat dál bez nich.',done:()=>has('wood'),hint:'dokonči dřevorubce',skip:true},
  {title:'Lovecká chata',tools:['hunt'],text:'Lovecká chata může stát na libovolném volném rovném poli, i bez cesty. Lovec chodí s lukem na jeleny a kance do pěti polí od chaty a maso nosí do solírny nebo uzenářství. Zvěř se drží u svého domova a po čase se tam obnoví.',done:()=>has('hunt'),hint:'dokonči chatu lovců',skip:true},
  {title:'Solná huť a Solírna',tools:['saltworks','salting'],text:'Solná huť vaří sůl, Solírna z čerstvého masa a soli dělá solené maso. Maso dozraje v sudu a hotové jídlo se odveze do sýpky. Obě budovy potřebují cestu u stavby.',done:()=>has('saltworks')&&has('salting'),hint:'dokonči obě budovy',skip:true},
- {title:'Daně, zima, požáry',tools:['taxoffice','watch','chapel'],manual:true,text:'Domy platí daně, které vybírá berní úřad. Strážnice hlídá proti požáru a kaple posiluje víru. V kalendáři nahoře sleduj roční období: zima zvyšuje spotřebu jídla. Teď si můžeš stavby vyzkoušet.'},
+ {title:'Daně a zima',tools:['taxoffice','chapel'],manual:true,text:'Domy platí daně, které vybírá berní úřad. V kalendáři nahoře sleduj roční období: zima zvyšuje spotřebu jídla, takže sýpky plň včas. Kaple posiluje víru, kterou vyšší stupně domů potřebují. Stavby si můžeš vyzkoušet.'},
+ {title:'Požár: strážnice',tools:['watch'],text:'Dům může začít hořet, a když se oheň rozšíří, shoří celé čtvrti. Strážnice obsazená pracovníky pošle hlídku ke každému požáru v okruhu 10 polí. Hlídka doběhne k ohni i mimo cesty a uhasí ho. Postav strážnici poblíž domů a napoj ji na cestu.',done:()=>has('watch'),hint:'dokonči strážnici'},
+ {title:'Zkouška ohně',tools:[],skip:true,text:'Právě jsme zapálili jeden dům. Sleduj, jak hlídka vyběhne ze strážnice, doběhne k ohni a uhasí ho. Kdyby strážnice neměla dost pracovníků nebo byl dům mimo okruh 10 polí, oheň se bude šířit. Riziko požáru ukáže pohled Riziko požáru v nabídce Pohledy.',onEnter:tu=>{tu.live=tu.live||{};tu.live.fire=true;const w=all().find(t=>t.building==='watch'&&done(t)),h=pickHouse(w);if(h){tu.fireTile=h;try{ignite(h);}catch(e){}}},done:()=>{const f=state.tutorial&&state.tutorial.fireTile;return !!f&&!f.burning&&!!f.building;},hint:'počkej, až hlídka oheň uhasí'},
+ {title:'Nemoci',tools:['medic'],text:'V přelidněných domech bez vody a jídla se šíří nemoc. Nemocní obyvatelé slábnou a dům nakonec vymře. Jeden dům jsme právě nakazili. Felčar obchází nejbližší ulice a léčí. Postav felčara u cesty poblíž domů. Pohled Nemocnost ukáže, kde se nemoc šíří.',onEnter:tu=>{tu.live=tu.live||{};tu.live.sick=true;const h=pickHouse(null);if(h){h.disease=Math.max(h.disease||0,55);}},done:()=>has('medic'),hint:'dokonči felčara'},
+ {title:'Zločin',tools:['court'],text:'Zločin roste v přelidněných čtvrtích a tam, kde lidé hladoví. Při vysokém zločinu domy odvádějí menší daně. Jeden dům jsme právě rozbouřili. Rychtář s hlídkou zločin potlačuje; postav Rychtu u cesty. Pohled Zločin ukáže nejhorší čtvrti.',onEnter:tu=>{const h=pickHouse(null);if(h){h.crime=Math.max(h.crime||0,80);}},done:()=>has('court'),hint:'dokonči rychtu'},
  {title:'Hotovo',tools:null,manual:true,final:true,text:'Základy znáš. Teď se odemknou všechny stavby a můžeš hrát volně. Další mapy najdeš v nabídce Kampaň nebo Volná hra.'}
 ];
 function allowed(step){
@@ -49,7 +61,7 @@ startMission=function(...a){
 };
 function startTutorial(){
  starting=true;try{startMission(null,0);}finally{starting=false;}
- state.tutorial={step:0};state.speed=1;shown=-1;
+ state.tutorial={step:0,live:{},entered:{}};state.speed=1;shown=-1;
  enter();
 }
 function enter(){try{buildToolUI();refreshAvailability(true);}catch(e){}render(true);}
@@ -86,6 +98,8 @@ function render(force){
  const tu=state.tutorial;if(!tu)return;
  if(!force&&shown===tu.step)return;
  shown=tu.step;const s=STEPS[tu.step],b=box();
+ tu.entered=tu.entered||{};
+ if(s.onEnter&&!tu.entered[tu.step]){tu.entered[tu.step]=1;try{s.onEnter(tu);}catch(e){}}
  b.innerHTML=`<div class="tut-n" title="Tažením přesuneš okno">⠿ Tutoriál · krok ${tu.step+1} / ${STEPS.length}</div><h4>${s.title}</h4><p>${s.text}</p>`+(s.manual?'':'<div class="tut-wait" id="tut-wait"></div>')+`<div class="tut-actions"><button id="tut-back">Zpět</button><button id="tut-next">${s.final?'Dokončit':'Dále'}</button></div>`;
  const back=b.querySelector('#tut-back'),next=b.querySelector('#tut-next');
  back.disabled=tu.step===0;

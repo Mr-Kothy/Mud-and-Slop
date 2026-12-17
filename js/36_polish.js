@@ -1,12 +1,13 @@
 
-// Úpravy: celá čísla surovin, tutoriál bez ohně a nemocí, menu na střed, volné mapy ve dvou sloupcích.
+// Úpravy: celá čísla surovin, tutoriál bez náhodných požárů, menu na střed, volné mapy ve dvou sloupcích.
 (function(){
 const tut=()=>!!(state&&state.tutorial);
+const live=k=>!!(state&&state.tutorial&&state.tutorial.live&&state.tutorial.live[k]);
 
-// --- tutoriál: žádné požáry a nemoci ---
-try{const o=ignite;ignite=function(...a){if(tut())return;return o(...a);};}catch(e){}
+// --- tutoriál: požár a nemoc jen tehdy, když je zapne krok tutoriálu; náhodné jiskry nikdy ---
+try{const o=ignite;ignite=function(...a){if(tut()&&!live('fire'))return;return o(...a);};}catch(e){}
 try{const o=fireSpark;fireSpark=function(...a){if(tut())return;return o(...a);};}catch(e){}
-try{const o=diseaseTick;diseaseTick=function(t,...a){if(tut()){t.disease=0;return;}return o(t,...a);};}catch(e){}
+try{const o=diseaseTick;diseaseTick=function(t,...a){if(tut()&&!live('sick')){t.disease=0;return;}return o(t,...a);};}catch(e){}
 
 // --- celá čísla surovin ---
 try{const o=materials;materials=function(){const [a,b]=o();return [Math.floor(a+1e-6),Math.floor(b+1e-6)];};}catch(e){}
@@ -43,13 +44,14 @@ const brand=c=>{
 {const o=frontButtons;frontButtons=function(h){return brand(o(h));};}
 {const c=document.getElementById('front-content');if(c)brand(c);}
 
-// --- otáčení mapy: zvěř, lovci a vozíky se po otočení srovnají ---
+// --- otáčení mapy: zvěř, lovci, vozíky a hasiči se po otočení srovnají ---
 try{const o=rotateWorld;rotateWorld=function(dir){
  const W=mapW,H=mapH,mp=(x,y)=>dir>0?[H-1-y,x]:[y,W-1-x];
  o(dir);
  for(const a of state.herds||[]){if(a.hx!==undefined)[a.hx,a.hy]=mp(a.hx,a.hy);a.claim=null;}
  for(const r of state.respawns||[])[r.x,r.y]=mp(r.x,r.y);
  state.carriers=[];
+ state.walkers=state.walkers.filter(w=>w.mode!=='free');
  for(const row of state.grid)for(const t of row)if(t.hunter)delete t.hunter;
 };}catch(e){}
 
@@ -75,7 +77,7 @@ setInterval(()=>{try{
  if(h.textContent!==txt)h.textContent=txt;
 }catch(e){}},250);
 
-// --- texty kampaně: souhlasí s novými stavbami (lov, sůl) a s tutoriálem ---
+// --- texty kampaně: souhlasí s novými stavbami (lov, sůl, chléb, hasiči) a s tutoriálem ---
 try{
  missions[2][1]='Z mýtin vzniká druhá osada. Dřevo, zvěřina a sůl na zimu.';
  missionLetters[2]+=' V lese se loví i bez cest: lovecká chata může stát na libovolné volné rovině a lovec dojde ke zvěři sám. Maso nosí do solírny, kde se osolí a v sudu dozraje; sůl vaří solná huť. Hotové jídlo patří do sýpky.';
@@ -83,16 +85,19 @@ try{
 const CAMPAIGN_INTRO='<p>Pán Barnabáš dostal od krále listinu k osídlení pohraničí. Dvanáct kapitol můžeš hrát postupně nebo samostatně. Pokud hru ještě neznáš, v hlavním menu najdeš Tutoriál.</p><h3>Tipy do hry</h3><ul>'
  +'<li>Začni palácem a skladem. Jsou zdarma a sklad převezme startovní dřevo a kámen. Sýpku můžeš postavit později; převezme startovní jídlo.</li>'
  +'<li>Stavby vyrůstají postupně, staví je stavitelé z paláce. Dej jim k cíli napojenou cestu.</li>'
- +'<li>Domy musí stát nejýš dva kroky od cesty. Dřevorubec potřebuje les do tří kroků a cestu vedle, lom skálu a cestu vedle.</li>'
+ +'<li>Domy musí stát nejvýš dva kroky od cesty. Dřevorubec potřebuje les do tří kroků a cestu vedle, lom skálu a cestu vedle.</li>'
+ +'<li>Sklizené obilí je rovnou jídlo a vozí se do sýpky. Část jde do mlýna a pekárna z mouky peče chléb.</li>'
+ +'<li>Dům z úrovně 1 na 2 potřebuje vodu ze studny a chléb z tržiště, takže brzy postav mlýn a pekárnu.</li>'
+ +'<li>Strážnice s pracovníky pošle hlídku k ohni v okruhu 10 polí. Hlídka doběhne i mimo cestu a požár uhasí.</li>'
  +'<li>Lovecká chata cestu nepotřebuje: stojí na volné rovině a lovec chodí s lukem na jeleny a kance do pěti polí. Zvěř se drží u svého domova a po čase se tam obnoví.</li>'
  +'<li>Solná huť vaří sůl, Solírna z masa a soli dělá solené maso, které zraje v sudu a pak jde do sýpky. Obě stavby potřebují cestu a odemknou se ve třetí kapitole.</li>'
- +'<li>Pole stavíš do dvou políček od hospodářství (je to 1 × 1) a nemají žádný limit. Podobně fungují pastviny u ovčína, výběhy u vepřína a úlů u včelína.</li>'
+ +'<li>Pole stavíš do dvou políček od hospodářství (je to 1 × 1) a nemají žádný limit. Podobně fungují pastviny u ovčína, výběhy u vepřína a úly u včelína.</li>'
  +'<li>Skály a kopce odstraní pracovní tábor, když je označíš nástrojem Zbourat.</li>'
  +'<li>V zimě rostou nároky na jídlo, proto plň sýpky včas. Kalendář nahoře ukazuje roční období.</li>'
  +'<li>Milníky odemykají další stavby. Panský dvorec přijde s první osadou (100 obyvatel).</li>'
  +'<li>Mapu otáčíš tlačítky nahoře a kliknutím na zprávu v logu skočíš na místo události.</li></ul>';
 try{const o=showCampaign;showCampaign=function(){o();const i=document.querySelector('#front-content .campaign-intro');if(i)i.innerHTML=CAMPAIGN_INTRO;};}catch(e){}
 
-// --- mobilní rozhraní ---
-{const s=document.createElement('script');s.src='js/37_mobile.js';s.async=false;document.head.appendChild(s);}
+// --- mobilní rozhraní a hasiči/jídlo ---
+for(const f of ['js/37_mobile.js','js/38_fire_food.js']){const s=document.createElement('script');s.src=f;s.async=false;document.head.appendChild(s);}
 })();
