@@ -1,1 +1,3 @@
-Mud and Slop 1.05 — Rozbalte celý ZIP do jedné složky a otevřete mud_and_slop_v105.html.
+Purkrabí (build 0.121). Otevřete index.html v prohlížeči.
+Vedle index.html musí ležet obrázky terrain_atlas.png a surface_textures.png (v tomto ZIPu nejsou, ponechte své).
+Skripty se načítají jen z index.html v pořadí podle čísel v názvech.
