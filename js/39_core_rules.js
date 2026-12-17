@@ -98,7 +98,7 @@ const TIPS=[
  ['Jídlo a zima',[
   'Sklizené obilí je rovnou jídlo a hospodářství ho vozí do sýpky. Část míří do mlýna na mouku.',
   'Pekárna z mouky peče chléb a vozí ho do sýpky. Tržiště bere zásoby ze sýpky (chléb přednostně) a roznáší je do okolních domů.',
-  'Pole stavíš do dvou políček od hospodářství (je 1 × 1) a nemají limit. Podobně fungují pastviny u ovčína, výběhy u vepřína a úly u včelína.',
+  'Pole stavíš do dvou políček od hospodářství (je 1 × 1) a nemají limit. Podobně fungují pastviny u ovčínu, výběhy u vepřína a úly u včelína.',
   'V zimě rostou nároky na jídlo, proto plň sýpky včas. Roční období ukazuje kalendář nahoře.']],
  ['Řemesla a příroda',[
   'Dřevorubec potřebuje les do tří kroků a cestu vedle, lom skálu a cestu vedle.',
@@ -109,6 +109,7 @@ const TIPS=[
   'Strážnice s pracovníky pošle hlídku ke každému požáru v okruhu 10 polí. Hlídka doběhne k ohni i mimo cesty a uhasí ho. Rizika ukáže pohled Riziko požáru v nabídce Pohledy.',
   'V přelidněných domech bez vody a jídla se šíří nemoc. Felčar obchází okolní ulice a léčí. Pohled Nemocnost ukáže, kde se nemoc šíří.',
   'Zločin roste v přelidněných čtvrtích a tam, kde lidé hladoví. Rychtář s hlídkou ho potlačuje a pohled Zločin ukáže nejhorší čtvrti.',
+  'Když dům hoří, jeho obyvatelé z něj uprchnou a vrátí se, až hlídka oheň uhasí. Nad hořícím domem je ukazatel jeho stavu: klesne-li na nulu, dům lehne popelem.',
   'Domy platí daně, které vybírá berní úřad. Při vysokém zločinu odvádějí méně.']],
  ['Mapy',[
   'Kampaň má dvanáct kapitol, které můžeš hrát postupně nebo samostatně. Milníky odemykají další stavby; panský dvorec přijde s první osadou (100 obyvatel).',
@@ -329,6 +330,60 @@ initMap=function(seed){
  return r;
 };
 
+// --- požáry: hasiči vyrážjí i bez obsazení strážnice, obyvatelé hořícího domu uprchnou, nad ohněm je ukazatel stavu ---
+let burnList=[];
+setInterval(()=>{
+ try{
+  if(!state||!state.grid)return;
+  burnList=allTiles().filter(t=>t.burning&&t.building&&!t.owner);
+  for(const t of allTiles()){
+   if(!t.building){if(t.evac)delete t.evac;continue;}
+   if(t.owner)continue;
+   if(t.burning&&HOMES.includes(t.building)){
+    if(t.evac===undefined)t.evac=0;
+    if((t.pop||0)>0){t.evac+=t.pop;t.pop=0;}
+   }else if(t.evac>0){t.pop=(t.pop||0)+t.evac;delete t.evac;}
+  }
+ }catch(e){}
+},250);
+{
+ const o=stepSimulation;let acc=0;
+ stepSimulation=function(dt){
+  o.apply(this,arguments);
+  acc+=dt;if(acc<.5)return;acc=0;
+  try{
+   const R=10,PER_FIRE=2,PER_WATCH=3,fl=state.walkers.filter(w=>w.type==='watch'&&w.mode==='free');
+   const ws=allTiles().filter(t=>t.building==='watch'&&!t.owner&&!(t.construction<100)&&!t.burning);
+   if(!ws.length)return;
+   for(const f of allTiles().filter(t=>t.burning&&t.building&&!t.owner)){
+    let on=fl.filter(w=>w.fx===f.x&&w.fy===f.y).length;
+    while(on<PER_FIRE){
+     let best=null,bd=1e9;
+     for(const wt of ws){const d=Math.abs(wt.x-f.x)+Math.abs(wt.y-f.y);if(d>R||d>=bd)continue;if(fl.filter(w=>w.wx===wt.x&&w.wy===wt.y).length>=PER_WATCH)continue;best=wt;bd=d;}
+     if(!best)break;
+     const w={mode:'free',type:'watch',color:'#ff6b4a',home:best,wx:best.x,wy:best.y,fx:f.x,fy:f.y,x:best.x,y:best.y,tx:best.x,ty:best.y,prevX:-1,prevY:-1,progress:0,stepsLeft:99};
+     state.walkers.push(w);fl.push(w);on++;
+    }
+   }
+  }catch(e){}
+ };
+}
+function fireBars(){
+ if(frontOpen()||!burnList.length)return;
+ const z=cam.zoom;
+ for(const t of burnList){
+  if(!t.burning||!t.building)continue;
+  const [w,h]=dims(t.building,t.rotation||0),p=gridToScreen(t.x+(w-1)/2,t.y+(h-1)/2);
+  const hp=Math.max(0,Math.min(1,1-(t.progress||0)/(MONTH_TIME*6)));
+  const bw=Math.max(22,34*z),bh=Math.max(4,5*z),x=p.x-bw/2,y=p.y-30*z;
+  ctx.save();
+  ctx.fillStyle='rgba(20,14,10,.88)';ctx.fillRect(x-1,y-1,bw+2,bh+2);
+  ctx.fillStyle=hp>.5?'#d98a2b':hp>.25?'#d6572a':'#b3261e';ctx.fillRect(x,y,bw*hp,bh);
+  ctx.strokeStyle='#e8d9b0';ctx.lineWidth=1;ctx.strokeRect(x-.5,y-.5,bw+1,bh+1);
+  ctx.restore();
+ }
+}
+
 // --- popup nad sklady: velikost jako u skladu, jen název a počet, nuly se nezobrazují ---
 const els=[];let used=0;
 function lbl(text,x,y,align,color,size){
@@ -364,7 +419,7 @@ function popup(){
  });
  ctx.restore();
 }
-window.storageOverlay=function(){used=0;try{popup();}finally{for(let i=used;i<els.length;i++)els[i].hidden=true;}};
+window.storageOverlay=function(){used=0;try{fireBars();popup();}finally{for(let i=used;i<els.length;i++)els[i].hidden=true;}};
 
 // --- sjednocený vzhled vybraných tlačítek (jemná zlatohnědá místo zelené) ---
 const st=document.createElement('style');
@@ -392,7 +447,7 @@ document.addEventListener('pointerdown',e=>{
  B.classList.remove('drawer-l','drawer-r');
  e.stopPropagation();e.preventDefault();
 },true);
-const BUILD_NOW='0.117';
+const BUILD_NOW='0.118';
 {const tag=document.createElement('div');tag.id='build-tag';tag.textContent='build '+BUILD_NOW;document.body.appendChild(tag);}
 if(frontOpen())showFront();
 })();
