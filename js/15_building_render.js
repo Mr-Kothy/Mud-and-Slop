@@ -166,12 +166,20 @@ function drawPiles(t,z){
  const b=t.building,K=KIT(t);
  const src=b==='granary'?granaryRows(t):[['timber',t.timber],['stone',t.stone],['grain',t.grain],['hops',t.hops]];
  const rows=src.map(([id,n])=>[id,Math.floor(n||0)]).filter(([,n])=>n>0);if(!rows.length)return;
- const [w,h]=dims(b,t.rotation||0),slots=[];
- if(b==='granary'){
-  const alongU=w>=h,len=(alongU?w:h)-.3,cols=Math.max(1,Math.floor(len/.24)+1),edge=(alongU?h:w);
-  for(let L=0;L<3;L++)for(let r=0;r<2;r++)for(let c=0;c<cols;c++){const a=.15+c*(len/Math.max(1,cols-1||1)),d=edge-.2+r*.22;slots.push(alongU?[a,d,L]:[d,a,L]);}
+ const [w,h]=dims(b,t.rotation||0),slots=[],open=roofLift(t);
+ const lane=(len,c)=>len<=0?0:c*(len/Math.max(1,Math.floor(len/.24)));
+ if(open){
+  if(b==='granary'){const alongU=w>=h,len=(alongU?w:h)-.5,cols=Math.floor(len/.24)+1,edge=alongU?h:w;
+   for(let L=0;L<3;L++)for(let r=0;r<2;r++)for(let c=0;c<cols;c++){const a=.25+lane(len,c),d=edge*.5-.14+r*.24;slots.push(alongU?[a,d,L]:[d,a,L]);}
+  }else for(let L=0;L<2;L++)for(let i=0;i<6;i++)for(let j=0;j<6;j++)slots.push([.3+i*.28,.3+j*.28,L]);
+ }else if(b==='granary'){
+  const alongU=w>=h,len=(alongU?w:h)-.3,cols=Math.floor(len/.24)+1,edge=alongU?h:w;
+  for(let L=0;L<3;L++)for(let r=0;r<2;r++)for(let c=0;c<cols;c++){const a=.15+lane(len,c),d=edge+.14+r*.24;slots.push(alongU?[a,d,L]:[d,a,L]);}
  }else{
-  for(let L=0;L<2;L++)for(let i=0;i<6;i++)for(let j=0;j<6;j++)slots.push([.3+i*.28,.3+j*.28,L]);
+  const lu=w-.1,lv=h-.3,cu=Math.floor(lu/.24)+1,cv=Math.floor(lv/.24)+1;
+  for(let L=0;L<3;L++)for(let r=0;r<2;r++){
+   for(let c=0;c<cu;c++)slots.push([.15+lane(lu,c),h+.14+r*.24,L]);
+   for(let c=0;c<cv;c++)slots.push([w+.14+r*.24,.15+lane(lv,c),L]);}
  }
  let cnt=rows.map(([id,n])=>Math.max(1,Math.ceil(n/20))),tot=cnt.reduce((a,c)=>a+c,0);
  if(tot>slots.length){cnt=cnt.map(c=>Math.max(1,Math.floor(c*slots.length/tot)));tot=cnt.reduce((a,c)=>a+c,0);while(tot>slots.length){const m=cnt.indexOf(Math.max(...cnt));cnt[m]--;tot--;}}
