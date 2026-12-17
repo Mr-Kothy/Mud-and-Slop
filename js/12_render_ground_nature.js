@@ -1,5 +1,5 @@
 const resourceLabels={gold:'Zlato',food:'Jídlo',timber:'Dřevo',stone:'Kámen'};
-const resourceIcons={gold:'<circle cx="8" cy="8" r="6"/><path d="M8 5v6M6 6h4m-4 4h4"/>',food:'<path d="M2 11c0-6 12-6 12 0l-2 2H4zm4-5 1 3m2-3 1 3"/>',timber:'<path d="m3 6 8-4 3 3v4l-8 5-4-2V8zm0 0 3 3v5m0-5 8-4"/>',stone:'<path d="m1 11 3-6 6-2 5 5-2 5H4zm3-6 3 4 8-1"/>'};
+const resourceIcons={gold:'<path d="M6 2.4h4M6 2.4c.3 1.3.3 1.9-.9 2.9C3.4 6.7 2.6 8.6 3 10.6c.4 2.2 2.4 3.4 5 3.4s4.6-1.2 5-3.4c.4-2-.4-3.9-2.1-5.3C9.7 4.3 9.7 3.7 10 2.4M5.4 5.4h5.2"/><path d="M8 7.6v3.6M6.8 8.6h2.4"/>',food:'<path d="M5.4 2h5.2M5.4 2l-.7 2.4C2.7 6 2.2 8 2.5 10c.3 2.4 2.2 4 5.5 4s5.2-1.6 5.5-4c.3-2-.2-4-2.2-5.6L10.6 2M4.8 5.4h6.4M6.2 8.2l1.4 1.2M9.6 9.6l.6 1.6"/>',timber:'<path d="m3 6 8-4 3 3v4l-8 5-4-2V8zm0 0 3 3v5m0-5 8-4"/>',stone:'<path d="m1 11 3-6 6-2 5 5-2 5H4zm3-6 3 4 8-1"/>'};
 function icon(body){return `<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;}
 
 function parseColor(v){if(v[0]==='#'){const n=v.length===4?v.slice(1).split('').map(x=>parseInt(x+x,16)):v.slice(1).match(/../g).map(x=>parseInt(x,16));return n;}const m=v.match(/[\d.]+/g);return m?m.slice(0,3).map(Number):null;}

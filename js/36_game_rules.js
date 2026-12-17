@@ -120,7 +120,7 @@ function lbl(text,x,y,align,color,size){
  const rx=(canvas.clientWidth||canvas.width*2)/canvas.width,ry=(canvas.clientHeight||canvas.height*2)/canvas.height;
  el.textContent=text;el.style.fontSize=Math.round(size*rx)+'px';el.style.color=color;el.style.left=Math.round(x*rx)+'px';el.style.top=Math.round(y*ry)+'px';el.style.transform=align==='right'?'translate(-100%,-50%)':'translateY(-50%)';el.hidden=false;
 }
-const LAB={bread:'Chléb',saltfish:'Solené ryby',ham:'Uzené maso',meat:'Maso',food:'Jídlo',grain:'Obilí',wood:'Dřevo',stone:'Kámen',gold:'Groše',rye:'Žito',wheat:'Pšenice',flax:'Len',hops:'Chmel',madder:'Mořena'};
+const LAB={bread:'Chléb',saltfish:'Solené maso',saltmeat:'Solené maso',ham:'Uzené maso',meat:'Maso',food:'Jídlo',grain:'Obilí',wood:'Dřevo',stone:'Kámen',gold:'Groše',rye:'Žito',wheat:'Pšenice',flax:'Len',hops:'Chmel',madder:'Mořena',beer:'Pivo'};
 function popup(){
  if(frontOpen()||!hoverTile)return;
  const t=root(getTile(hoverTile.x,hoverTile.y));
@@ -134,13 +134,14 @@ function popup(){
  if(!src)return;
  const rows=src().map(([id,v])=>[id,Math.floor(v||0)]).filter(([,n])=>n>0);
  if(!rows.length)return;
- const k=.73,W=181*k,H=(rows.length*19+8)*k;
+ const k=.73,W=200*k,H=(rows.length*19+8)*k;
  const [w,h]=dims(t.building,t.rotation||0),p=gridToScreen(t.x+(w-1)/2,t.y+(h-1)/2);
  const x=Math.max(2,Math.min(canvas.width-W-2,p.x-W/2)),y=Math.max(2,Math.min(canvas.height-H-2,p.y+18*cam.zoom));
  ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#252219';ctx.fillRect(x,y,W,H);ctx.strokeStyle='#a18b64';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,W-1,H-1);
  rows.forEach(([id,n],i)=>{
   const Y=y+(13+i*19)*k;
-  lbl(LAB[id]||id,x+7*k,Y,'left','#eee2ca',11*k);
+  resourceModel(id,x+15*k,Y+5*k,1.15*k);
+  lbl(LAB[id]||id,x+30*k,Y,'left','#eee2ca',11*k);
   lbl(String(n),x+W-7*k,Y,'right','#eee2ca',11*k);
  });
  ctx.restore();
