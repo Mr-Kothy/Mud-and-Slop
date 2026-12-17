@@ -4,8 +4,8 @@ let mapW=36,mapH=36;
 const TILE_W = 64;
 const TILE_H = 32;
 const MONTH_TIME=30;
-const GRANARY_LIMIT=300;
-const YARD_LIMIT=250;
+const GRANARY_LIMIT=1000;
+const YARD_LIMIT=2000;
 
 const HOMES=['house','manor','manorK','manorM'],MANOR_CAP={manorM:6,manor:8,manorK:10},MANOR_TAX={manorM:4,manor:6,manorK:8};
 function isManor(b){return b==='manor'||b==='manorK'||b==='manorM';}
