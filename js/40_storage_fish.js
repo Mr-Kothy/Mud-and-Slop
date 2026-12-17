@@ -1,7 +1,7 @@
 
 // Sklady: celkový limit, výběr přijímaných surovin. Ryby: rybí místa, rybář s prutem, rybářská loďka z přístaviště, solení.
 (function(){
-const BUILD='0.119';
+const BUILD='0.120';
 const man=(ax,ay,bx,by)=>Math.abs(ax-bx)+Math.abs(ay-by);
 const allT=()=>state.grid.flat();
 
@@ -32,10 +32,11 @@ function storagePanel(){
  if(yard)amt=k=>Math.floor(t[k]||0);
  else{const m={};for(const [id,n] of granaryRows(t)){const k=['bread','saltfish','ham'].includes(id)?id:'food';m[k]=(m[k]||0)+n;}amt=k=>Math.floor(m[k]||0);}
  const limit=yard?YARD_LIMIT:GRANARY_LIMIT,tot=defs.reduce((a,[k])=>a+amt(k),0),kinds=defs.filter(([k])=>amt(k)>0).length,acc=t.accept||{};
+ const have=defs.filter(([k])=>amt(k)>0);
  sec.innerHTML=uiMeter('Celkem',100*tot/limit,tot/limit>=.85?'warn':'ok',tot+' / '+limit)
-  +'<div class="note" style="margin:2px 0 8px">Druhů zboží: '+kinds+' / 4 (nejvýš 4 druhy naráz).</div>'
-  +'<div class="note" style="margin:0 0 2px"><b>Které přijímat</b></div>'
-  +defs.map(([k,l])=>'<label class="acc-row"><input type="checkbox" data-acc="'+k+'" data-at="'+t.x+','+t.y+'"'+(acc[k]===false?'':' checked')+'><span>'+l+'</span><b>'+amt(k)+'</b></label>').join('')
+  +(have.length?have.map(([k,l])=>uiKV(l,amt(k))).join(''):'<div class="note" style="margin:4px 0">Prázdno.</div>')
+  +'<div class="note" style="margin:8px 0 2px"><b>Které přijímat</b> (druhů zboží '+kinds+' / 4)</div>'
+  +defs.map(([k,l])=>'<label class="acc-row"><input type="checkbox" data-acc="'+k+'" data-at="'+t.x+','+t.y+'"'+(acc[k]===false?'':' checked')+'><span>'+l+'</span></label>').join('')
   +(yard?'<div class="note">Sklad je zatím nehořlavý.</div>':'');
 }
 document.getElementById('inspector').addEventListener('change',e=>{
@@ -44,21 +45,19 @@ document.getElementById('inspector').addEventListener('change',e=>{
  t.accept=t.accept||{};t.accept[c.dataset.acc]=c.checked;
 });
 
-// ---------- rybí místa ----------
+// ---------- rybí místa: vzácná, ale neomezená ----------
 function hashOf(t){return (((t.x*73856093)^(t.y*19349663)^(state.seed>>>0))>>>0);}
 function assignSpots(){
  if(!state||!state.grid||!state.grid.length)return;
  for(const t of allT()){
-  if(t.terrain!=='water'||t.fishSpot!==undefined)continue;
-  const wn=neighbors(t.x,t.y).filter(n=>n.terrain==='water').length;
-  t.fishSpot=!t.bridge&&wn>=3&&hashOf(t)%6===0;
-  if(t.fishSpot)t.fishStock=30;
+  if(t.terrain!=='water'||t.fishPt!==undefined)continue;
+  const nb=neighbors(t.x,t.y),shore=nb.some(n=>n.terrain!=='water'&&n.terrain!=='rock'&&!n.building),wn=nb.filter(n=>n.terrain==='water').length;
+  t.fishPt=!t.bridge&&shore&&wn>=2&&hashOf(t)%12===0;
  }
 }
 let spots=[];
-setInterval(()=>{try{assignSpots();spots=allT().filter(t=>t.fishSpot&&t.terrain==='water'&&!t.bridge);}catch(e){}},1500);
-function spotOk(q,need){return q&&q.fishSpot&&q.terrain==='water'&&!q.bridge&&(q.fishStock??30)>=need;}
-const claims=new Set();
+setInterval(()=>{try{assignSpots();spots=allT().filter(t=>t.fishPt&&t.terrain==='water'&&!t.bridge);}catch(e){}},1500);
+function spotOk(q){return q&&q.fishPt&&q.terrain==='water'&&!q.bridge;}
 const seasonF=()=>{try{return 1-.4*(seasonBlend().winter||0);}catch(e){return 1;}};
 
 // ---------- sdílená logika: zpracování ryb ----------
@@ -93,7 +92,7 @@ const FR=6;
 function pickSpot(t){
  let best=null,bd=1e9;
  for(let dy=-FR;dy<=FR;dy++)for(let dx=-FR;dx<=FR;dx++){
-  const q=getTile(t.x+dx,t.y+dy);if(!spotOk(q,6)||claims.has(q.x+','+q.y))continue;
+  const q=getTile(t.x+dx,t.y+dy);if(!spotOk(q))continue;
   const d=Math.abs(dx)+Math.abs(dy);if(d<=FR&&d<bd){bd=d;best=q;}
  }
  return best;
@@ -102,7 +101,7 @@ let anglers=[];
 function anglerTick(dt){
  anglers=[];
  for(const t of allT()){
-  if(t.angler&&(t.building!=='fisher'||t.burning||t.construction<100)){if(t.angler.spot)claims.delete(t.angler.spot);delete t.angler;continue;}
+  if(t.angler&&(t.building!=='fisher'||t.burning||t.construction<100)){delete t.angler;continue;}
   if(t.building!=='fisher'||t.burning||t.construction<100)continue;
   const eff=state.staff?.get(t)??1;
   if(!t.angler){if(eff<=.15)continue;t.angler={s:'idle',x:t.x,y:t.y,cool:2,fish:0};}
@@ -111,7 +110,7 @@ function anglerTick(dt){
  }
 }
 function fishStep(t,h,dt,eff){
- const goHome=()=>{if(h.spot){claims.delete(h.spot);h.spot=null;}h.s='home';const p=bfs(Math.round(h.x),Math.round(h.y),c=>c.x===t.x&&c.y===t.y,90);if(p)setPath(h,p);else{h.x=t.x;h.y=t.y;h.s='idle';h.cool=6;}};
+ const goHome=()=>{h.s='home';const p=bfs(Math.round(h.x),Math.round(h.y),c=>c.x===t.x&&c.y===t.y,90);if(p)setPath(h,p);else{h.x=t.x;h.y=t.y;h.s='idle';h.cool=6;}};
  if(h.s==='idle'){
   h.cool-=dt*Math.max(.3,eff);if(h.cool>0)return;
   const sp=pickSpot(t);
@@ -123,16 +122,14 @@ function fishStep(t,h,dt,eff){
   t.noStoreAlert=false;
   const p=bfs(t.x,t.y,c=>man(c.x,c.y,sp.x,sp.y)===1,25);
   if(!p){h.cool=6;return;}
-  h.spot=sp.x+','+sp.y;claims.add(h.spot);h.tx=sp.x;h.ty=sp.y;h.s='walk';setPath(h,p);return;
+  h.tx=sp.x;h.ty=sp.y;h.s='walk';setPath(h,p);return;
  }
  if(h.s==='walk'){if(!move(h,dt))return;h.s='fish';h.timer=MONTH_TIME*.3;return;}
  if(h.s==='fish'){
   const sp=getTile(h.tx,h.ty);
-  if(!spotOk(sp,1)){goHome();return;}
+  if(!spotOk(sp)){goHome();return;}
   h.timer-=dt;if(h.timer>0)return;
-  const n=Math.max(1,Math.min(Math.round(6*seasonF()),Math.floor(sp.fishStock??30)));
-  sp.fishStock=(sp.fishStock??30)-n;h.fish=n;
-  claims.delete(h.spot);h.spot=null;
+  h.fish=Math.max(1,Math.round(6*seasonF()));
   const p=bfs(Math.round(h.x),Math.round(h.y),goalStore,70);
   if(p){h.s='deliver';setPath(h,p);}else{h.s='stuck';h.timer=3;}
   return;
@@ -171,16 +168,14 @@ function boatTick(dt){
   if(!dock)continue;
   if(b.s==='idle'){
    b.x=dock.x;b.y=dock.y;b.cool-=dt;if(b.cool>0)continue;
-   const p=waterBfs(dock,c=>spotOk(c,10)&&!claims.has(c.x+','+c.y),32);
+   const p=waterBfs(dock,c=>spotOk(c),36);
    if(!p){b.cool=MONTH_TIME*.8;continue;}
-   const last=p.length?p[p.length-1]:[dock.x,dock.y];b.spot=last[0]+','+last[1];claims.add(b.spot);b.tx=last[0];b.ty=last[1];b.out=p;b.s='out';setPath(b,p);continue;
+   const last=p.length?p[p.length-1]:[dock.x,dock.y];b.tx=last[0];b.ty=last[1];b.out=p;b.s='out';setPath(b,p);continue;
   }
   if(b.s==='out'){if(!move(b,dt,BOAT_SPEED))continue;b.s='fish';b.timer=MONTH_TIME*.12;continue;}
   if(b.s==='fish'){
    b.timer-=dt;if(b.timer>0)continue;
-   const sp=getTile(b.tx,b.ty);
-   if(spotOk(sp,1)){const n=Math.max(1,Math.min(Math.round(12*seasonF()),Math.floor(sp.fishStock??30)));sp.fishStock=(sp.fishStock??30)-n;b.load=n;}
-   claims.delete(b.spot);b.spot=null;
+   if(spotOk(getTile(b.tx,b.ty)))b.load=Math.max(1,Math.round(12*seasonF()));
    const back=(b.out||[]).slice(0,-1).reverse().concat([[dock.x,dock.y]]);b.s='back';setPath(b,back);continue;
   }
   if(b.s==='back'){
@@ -188,7 +183,7 @@ function boatTick(dt){
    t.fishLoad=Math.min(60,(t.fishLoad||0)+(b.load||0));b.load=0;b.s='idle';b.cool=MONTH_TIME*.5;b.x=dock.x;b.y=dock.y;continue;
   }
  }
- for(const [k,b] of boats)if(!live.has(k)){if(b.spot)claims.delete(b.spot);boats.delete(k);}
+ for(const [k,b] of boats)if(!live.has(k))boats.delete(k);
  // povozníci z přístaviště
  for(const t of allT()){
   if(t.building!=='wharf'||t.burning||t.construction<100||(t.fishLoad||0)<6)continue;
@@ -210,15 +205,47 @@ function boatTick(dt){
  }
 }
 
+
+// ---------- lesy: 100 dřeva na políčko, dorůstají ----------
+{
+ const o=spawnCartWalker;
+ spawnCartWalker=function(h,type,color,tt,cond,payload,onArrive){
+  const r=o.apply(this,arguments);
+  try{if(r&&h&&h.building==='wood'&&type==='timber')harvestForest(h,Number(payload)||10);}catch(e){}
+  return r;
+ };
+}
+function harvestForest(h,amount){
+ let best=null;
+ for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+  if(Math.abs(dx)+Math.abs(dy)>3)continue;
+  const q=getTile(h.x+dx,h.y+dy);if(!q||q.terrain!=='forest'||q.building||q.owner)continue;
+  if(!best||(q.woodLeft??100)<(best.woodLeft??100))best=q;
+ }
+ if(!best)return;
+ best.woodLeft=(best.woodLeft??100)-amount;
+ if(best.woodLeft<=0){best.terrain='grass';delete best.woodLeft;best.regrow=MONTH_TIME*6;try{beautyGrid=null;}catch(e){}}
+}
+let fAcc=0;
+function forestTick(dt){
+ fAcc+=dt;if(fAcc<1)return;const d=fAcc;fAcc=0;
+ for(const t of allT()){
+  if(t.regrow>0){
+   if(t.building||t.owner||t.terrain!=='grass')continue;
+   t.regrow-=d;if(t.regrow<=0){delete t.regrow;t.terrain='forest';t.woodLeft=40;try{beautyGrid=null;}catch(e){}}
+  }else if(t.terrain==='forest'&&t.woodLeft!==undefined&&t.woodLeft<100){
+   t.woodLeft=Math.min(100,t.woodLeft+.15*d);if(t.woodLeft>=100)delete t.woodLeft;
+  }
+ }
+}
+
 // ---------- krok a vykreslení ----------
-let regen=0;
 {
  const o=advanceWildlife;
  advanceWildlife=function(dt){
   o.apply(this,arguments);
   try{
-   regen+=dt;if(regen>=1){for(const t of spots)if((t.fishStock??30)<30)t.fishStock=Math.min(30,(t.fishStock??30)+.2*regen);regen=0;}
-   anglerTick(dt);boatTick(dt);
+   anglerTick(dt);boatTick(dt);forestTick(dt);
   }catch(e){}
  };
 }
@@ -231,7 +258,6 @@ let lastDraw=0;
   if(frontOpen())return;
   const z=Math.max(.45,cam.zoom);
   for(const t of spots){
-   if((t.fishStock??30)<6)continue;
    const p=gridToScreen(t.x,t.y);if(p.x<-40||p.y<-40||p.x>canvas.width+40||p.y>canvas.height+40)continue;
    const x=p.x,y=p.y+16*z,ph=now/700+t.x*1.7+t.y;
    ctx.save();ctx.strokeStyle='rgba(225,240,238,'+(.18+.14*Math.sin(ph))+')';ctx.lineWidth=Math.max(1,z*.8);
@@ -275,16 +301,19 @@ function extraInfo(){
  const t=root(getTile(s.x,s.y));if(!t)return;
  const box=document.querySelector('#inspector details[data-sec="detail"] .ui-body');
  if(t.building==='fisher'&&!(t.construction<100)&&box){
-  let n=0;for(let dy=-FR;dy<=FR;dy++)for(let dx=-FR;dx<=FR;dx++){const q=getTile(t.x+dx,t.y+dy);if(q&&q.fishSpot&&q.terrain==='water'&&Math.abs(dx)+Math.abs(dy)<=FR)n++;}
+  let n=0;for(let dy=-FR;dy<=FR;dy++)for(let dx=-FR;dx<=FR;dx++){const q=getTile(t.x+dx,t.y+dy);if(spotOk(q)&&Math.abs(dx)+Math.abs(dy)<=FR)n++;}
   box.insertAdjacentHTML('beforeend','<div class="note">Rybí místa v dosahu '+FR+' polí: <b>'+n+'</b>. Ryby nosí do solírny, jinak do uzenářství.'+(n?'':' <b>Žádné rybí místo poblíž.</b>')+'</div>');
  }
  if(t.building==='wharf'&&!(t.construction<100)&&box){
   const b=boats.get(t.x+','+t.y),st={idle:'čeká v přístavišti',out:'pluje na rybí místo',fish:'loví',back:'vrací se s úlovkem'}[b?b.s:'idle'];
   box.insertAdjacentHTML('beforeend','<div class="note">Rybářská loďka: <b>'+st+'</b>. Ryby v přístavišti: <b>'+Math.floor(t.fishLoad||0)+'</b>. Povoz je odváží do solírny nebo uzenářství.</div>');
  }
- if(!t.building&&t.terrain==='water'&&t.fishSpot){
+ if(!t.building&&t.terrain==='forest'){
+  document.getElementById('inspector').insertAdjacentHTML('beforeend','<div class="ui-text" style="margin:8px 0">Les: zbývá <b>'+Math.round(t.woodLeft??100)+'</b> / 100 dřeva. Po vykácení les po čase znovu vyroste.</div>');
+ }
+ if(!t.building&&t.terrain==='water'&&t.fishPt){
   const bx=document.getElementById('inspector');
-  bx.insertAdjacentHTML('beforeend','<div class="ui-text" style="margin:8px 0">Rybí místo: zbývá asi <b>'+Math.floor(t.fishStock??30)+'</b> ryb. Doplňuje se časem.</div>');
+  bx.insertAdjacentHTML('beforeend','<div class="ui-text" style="margin:8px 0">Rybí místo: ryby se tu nikdy nevyčerpají.</div>');
  }
 }
 {
@@ -300,7 +329,7 @@ try{
 const st=document.createElement('style');
 st.textContent='.acc-row{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}.acc-row span{flex:1}.acc-row input{accent-color:#bf9a45;width:15px;height:15px}';
 document.head.appendChild(st);
-const FISH_TIPS='<h3>Ryby</h3><ul><li>V řekách a jezerech jsou rybí místa. Poznáš je podle kroužků na hladině a ubývá z nich, když se loví.</li><li>Rybář stojí u vody a loví na prut na rybích místech do 6 polí. Úlovek nosí do solírny, jinak do uzenářství.</li><li>Přístaviště kromě obchodních lodí vysílá rybářskou loďku. Ryby z ní odváží povoz do solírny nebo uzenářství.</li><li>Solírna z ryb, zvěřiny a soli dělá solené maso, které jde do sýpky.</li><li>U každého skladu a sýpky zaškrtáváš, které zboží má přijímat. Odmítnuté zboží jde do jiného skladu.</li></ul>';
+const FISH_TIPS='<h3>Ryby</h3><ul><li>V řekách a jezerech jsou vzácná rybí místa. Poznáš je podle kroužků na hladině a ryb tam neubývá.</li><li>Rybář stojí u vody a loví na prut na rybích místech do 6 polí. Úlovek nosí do solírny, jinak do uzenářství.</li><li>Přístaviště kromě obchodních lodí vysílá rybářskou loďku. Ryby z ní odváží povoz do solírny nebo uzenářství.</li><li>Solírna z ryb, zvěřiny a soli dělá solené maso, které jde do sýpky.</li><li>Každé lesní políčko skrývá 100 dřeva. Dřevorubec ho postupně kácí a vykácený les po čase znovu vyroste.</li><li>U každého skladu a sýpky zaškrtáváš, které zboží má přijímat. Odmítnuté zboží jde do jiného skladu.</li></ul>';
 setInterval(()=>{
  const tag=document.getElementById('build-tag');if(tag&&tag.textContent!=='build '+BUILD)tag.textContent='build '+BUILD;
  const box=document.querySelector('#front-content .campaign-intro');
