@@ -76,6 +76,123 @@ document.getElementById('detail-close').onclick=closeDetail;
  drawWalkers=function(group){return walkers.call(this,(group||state.walkers).filter(w=>!inClosedStore(w)));};
 }
 
+// Skály a ruiny: souvislé útvary, které na sebe navazují přes hranice políček (inspirace Pharaoh).
+{
+ const H=(a,b,s)=>{const v=Math.sin(a*127.1+b*311.7+s*74.7)*43758.5453;return v-Math.floor(v);};
+ const rockAt=(x,y)=>{const q=getTile(x,y);return !!q&&q.terrain==='rock'&&!q.ruin&&!q.owner&&(!q.building||q.building==='jobsite');};
+ const ruinAt=(x,y)=>{const q=getTile(x,y);return !!q&&!!q.ruin&&!q.building&&!q.owner;};
+ let nodeCache=new Map(),nodeStamp=-1;
+ function nodeH(a,b){
+  const stamp=Math.floor(performance.now()/400);if(stamp!==nodeStamp){nodeCache=new Map();nodeStamp=stamp;}
+  const key=a*8192+b,hit=nodeCache.get(key);if(hit!==undefined)return hit;
+  const xs=a%2===0?[a/2-1,a/2]:[(a-1)/2],ys=b%2===0?[b/2-1,b/2]:[(b-1)/2];
+  let n=0;const tot=xs.length*ys.length;for(const x of xs)for(const y of ys)if(rockAt(x,y))n++;
+  let h=0;
+  if(n===tot){
+   const cx=a/2,cy=b/2;let d=2.5;
+   for(let j=-3;j<=2;j++)for(let i=-3;i<=2;i++){const tx=Math.floor(cx)+i,ty=Math.floor(cy)+j;if(rockAt(tx,ty))continue;const dd=Math.max(Math.abs(tx+.5-cx),Math.abs(ty+.5-cy))-.5;if(dd<d)d=dd;}
+   h=(2.5+10*Math.min(1,d/2.5))*(.6+.8*H(a,b,1))+2.2*H(a*3,b*5,2);
+  }else if(n>0)h=1+2.2*H(a,b,3)*n/tot;
+  nodeCache.set(key,h);return h;
+ }
+ const mix=(a,b,t)=>mixColor(a,b,Math.max(0,Math.min(1,t)));
+ function drawRockArt(t){
+  const K=KIT(t),z=cam.zoom,win=(renderWeather&&renderWeather.winter)||0,s=fastGraphics()?2:1;
+  const node=(a,b)=>{const h=nodeH(a,b);return {a,b,h,p:gridPoint(K.e,a/2,b/2,h)};};
+  const x0=2*t.x,y0=2*t.y,tris=[];
+  for(let j=0;j<2;j+=s)for(let i=0;i<2;i+=s){
+   const a=x0+i,b=y0+j,c=[node(a,b),node(a+s,b),node(a+s,b+s),node(a,b+s)],q=H(a,b,5)>.5?[[0,1,2],[0,2,3]]:[[0,1,3],[1,2,3]];
+   for(const k of q)tris.push(k.map(n=>c[n]));
+  }
+  const L=[-.62,.18,.76],S=26;
+  for(const T of tris){
+   const [n0,n1,n2]=T,du1=(n1.a-n0.a)/2,dv1=(n1.b-n0.b)/2,dz1=(n1.h-n0.h)/S,du2=(n2.a-n0.a)/2,dv2=(n2.b-n0.b)/2,dz2=(n2.h-n0.h)/S;
+   let nx=dv1*dz2-dz1*dv2,ny=dz1*du2-du1*dz2,nz=du1*dv2-dv1*du2;if(nz<0){nx=-nx;ny=-ny;nz=-nz;}
+   const len=Math.hypot(nx,ny,nz)||1,lit=Math.max(0,Math.min(1,((nx*L[0]+ny*L[1]+nz*L[2])/len-.3)/.62));
+   const v=H(n0.a+n1.h,n0.b+n2.h,7);
+   let col=mix('#4f4e47','#bab6a5',lit*.88+.1*v);col=mix(col,v>.5?'#8d7e66':'#6f7468',.13);
+   if(win>.05)col=mix(col,'#e9eef0',Math.min(.65,win*.7));
+   poly([n0.p,n1.p,n2.p],col,col);
+  }
+  const cen=nodeH(x0+1,y0+1);
+  if(cen>3.2&&H(t.x,t.y,9)>.35){
+   const bu=.3+.4*H(t.x,t.y,10),bv=.3+.4*H(t.x,t.y,11),p=gridPoint(K.e,t.x+bu,t.y+bv,cen*.85),r=(3+3*H(t.x,t.y,12))*z;
+   artCircle(p[0]+z,p[1]+r*.55,r*1.05,r*.5,'rgba(20,18,14,.28)');
+   artCircle(p[0],p[1],r,r*.8,win>.05?mix('#8d8e88','#f2f5f6',win):'#7c7a70');
+   artCircle(p[0]-r*.28,p[1]-r*.28,r*.55,r*.42,win>.05?'#f4f7f8':'#a6a291');
+  }
+ }
+ const WALL={a:['#aaa492','#837d6b','#69644f'],b:['#5f574f','#423b36','#2f2a26']};
+ function drawRuinArt(t){
+  const K=KIT(t),z=cam.zoom,burnt=t.ruin!=='abandoned',pal=burnt?WALL.b:WALL.a,win=(renderWeather&&renderWeather.winter)||0;
+  const P=(u,v,h)=>gridPoint(K.e,t.x+u,t.y+v,h);
+  const tint=c=>win>.05?mix(c,'#e9eef0',Math.min(.6,win*.7)):c;
+  const box=(u0,v0,u1,v1,h0,h1,pl)=>{
+   poly([P(u0,v1,h0),P(u1,v1,h0),P(u1,v1,h1),P(u0,v1,h1)],tint(pl[1]),tint(pl[1]));
+   poly([P(u1,v0,h0),P(u1,v1,h0),P(u1,v1,h1),P(u1,v0,h1)],tint(pl[2]),tint(pl[2]));
+   poly([P(u0,v0,h1),P(u1,v0,h1),P(u1,v1,h1),P(u0,v1,h1)],tint(pl[0]),tint(pl[0]));
+  };
+  const ground=burnt?'#3a322b':'#6b6a55';
+  ctx.save();
+  ctx.globalAlpha=.9;poly([P(.04,.04,0),P(.96,.04,0),P(.96,.96,0),P(.04,.96,0)],tint(ground),null);
+  ctx.globalAlpha=.5;poly([P(.2+.1*H(t.x,t.y,1),.18,0),P(.82,.24+.1*H(t.x,t.y,2),0),P(.8,.82,0),P(.22,.78,0)],tint(burnt?'#241f1b':'#8b866f'),null);
+  ctx.globalAlpha=1;
+  const wallP=(near)=>near?.5:.66;
+  const seg=(u0,v0,u1,v1,key,alongU)=>{
+   const n=5;
+   for(let i=0;i<n;i++){
+    const r=H(key[0]+i*.37,key[1]+i*.71,key[2]);if(r<.22)continue;
+    const hh=2.2+8.5*H(key[0]*3+i,key[1]*5+i*2,key[2]+4)*(r>.8?1.25:1);
+    const f0=i/n,f1=(i+1)/n;
+    if(alongU)box(u0+(u1-u0)*f0,v0,u0+(u1-u0)*f1,v1,0,hh,pal);else box(u0,v0+(v1-v0)*f0,u1,v0+(v1-v0)*f1,0,hh,pal);
+   }
+  };
+  const nV0=ruinAt(t.x,t.y-1),nU0=ruinAt(t.x-1,t.y),nU1=ruinAt(t.x+1,t.y),nV1=ruinAt(t.x,t.y+1);
+  if(H(t.x,t.y,21)<wallP(nV0))seg(0,0,1,.1,[t.x,t.y,21],true);
+  if(H(t.x,t.y,22)<wallP(nU0))seg(0,0,.1,1,[t.x,t.y,22],false);
+  const rub=[];for(let i=0;i<7;i++)rub.push([.14+.72*H(t.x,t.y+i,31),.14+.72*H(t.x+i,t.y,32),1.2+3.4*H(t.x,t.y,33+i),.07+.09*H(t.x+i,t.y+i,34)]);
+  rub.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));
+  for(const [u,v,h,s] of rub)box(u-s,v-s,u+s,v+s,0,h,burnt?['#4b443d','#352f2a','#26211e']:['#b2ac99','#8b8572','#6e6954']);
+  if(burnt){for(let i=0;i<3;i++){const u=.25+.5*H(t.x,t.y,41+i),v=.2+.6*H(t.x,t.y,44+i);box(u-.18,v-.025,u+.18,v+.025,.6,1.6,['#1f1a17','#171310','#0f0c0b']);}}
+  else{for(let i=0;i<5;i++){const p=P(.15+.7*H(t.x,t.y,51+i),.15+.7*H(t.x,t.y,56+i),0);artRect(p[0],p[1]-2*z,1.6*z,2.6*z,i%2?'#55803a':'#6f9a47');}}
+  if(!nU1&&H(t.x+1,t.y,22)<wallP(false))seg(.9,0,1,1,[t.x+1,t.y,22],false);
+  if(!nV1&&H(t.x,t.y+1,21)<wallP(false))seg(0,.9,1,1,[t.x,t.y+1,21],true);
+  if(t.salvage){const tm=performance.now()/500,g=.55+.35*Math.sin(tm+t.x*3+t.y),p=P(.5,.5,6+Math.sin(tm)*1.2);ctx.globalAlpha=g;artCircle(p[0],p[1],3.2*z,3.2*z,'#f1d27a');ctx.globalAlpha=1;}
+  ctx.restore();
+ }
+ const bodyFn=drawStructureBody;
+ drawStructureBody=function(t){
+  try{
+   if(t&&!t.building&&!t.owner){
+    if(t.ruin){drawRuinArt(t);return;}
+    if(t.terrain==='rock'){drawRockArt(t);return;}
+   }
+  }catch(e){if(!window.__artWarn){window.__artWarn=1;try{console.warn('rock/ruin art',e);}catch(_){}}}
+  return bodyFn.apply(this,arguments);
+ };
+}
+
+// Zbourání mostu: jedno kliknutí odstraní celý most (všechna navazující políčka přes vodu), platí se jednou.
+{
+ const place=placeWithTool,isBr=q=>!!q&&!!q.bridge&&q.terrain==='water'&&q.building==='road';
+ placeWithTool=function(gx,gy){
+  const c=getTile(gx,gy),t=c&&root(c);
+  let chain=[];
+  if(state.tool==='demolish'&&isBr(t)){
+   const hx=isBr(getTile(t.x-1,t.y))||isBr(getTile(t.x+1,t.y)),hy=isBr(getTile(t.x,t.y-1))||isBr(getTile(t.x,t.y+1));
+   const dirs=hx&&!hy?[[1,0],[-1,0]]:hy&&!hx?[[0,1],[0,-1]]:[[1,0],[-1,0],[0,1],[0,-1]],seen=new Set([t]),q=[t];
+   while(q.length){const a=q.pop();for(const [dx,dy] of dirs){const n=getTile(a.x+dx,a.y+dy);if(isBr(n)&&!seen.has(n)){seen.add(n);q.push(n);}}}
+   seen.delete(t);chain=[...seen];
+  }
+  const r=place.apply(this,arguments);
+  if(chain.length&&!t.bridge){
+   for(const q of chain){q.building=null;q.bridge=false;q.bridgeAxis=null;q.ruin=false;q.defGate=false;q.paved=false;q.estate=0;q.family=null;q.level=0;q.pop=0;q.stock=0;q.fireRisk=0;q.burning=false;q.construction=undefined;q.crew=null;}
+   try{showToast('Most zbourán celý ('+(chain.length+1)+' polí).');}catch(_){}
+  }
+  return r;
+ };
+}
+
 // Preserve the parchment texture without the decorative rose.
 function drawMapBackdrop(){
  if(!fastGraphics()&&!paper){paper=document.createElement('canvas');paper.width=96;paper.height=96;const c=paper.getContext('2d');c.fillStyle='#382f24';c.fillRect(0,0,96,96);for(let i=0;i<3400;i++){const x=(i*67+i*i*17)%96,y=(i*41+i*i*7)%96;c.fillStyle=i%2?'#524333':'#221d17';c.globalAlpha=.18+(i%7)*.035;c.fillRect(x,y,1+i%3,1);}}
