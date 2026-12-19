@@ -137,6 +137,7 @@ function showFront(){
  if(items.length){const hr=document.createElement('hr');hr.className='front-sep';st.appendChild(hr);}
  for(const el of [tb,old['front-play'],old['front-free'],old['front-load'],old['front-custom'],old['front-editor']])if(el)st.appendChild(el);
  st.appendChild(mk('front-settings','Nastavení',showFrontSettings));
+ st.appendChild(mk('front-feedback','Zpětná vazba',showFeedback));
  st.appendChild(mk('front-quit','Konec hry',()=>{
   if(frontSession&&!confirm('Opravdu ukončit hru? Neuložený postup se ztratí.'))return;
   autosave();window.close();setTimeout(()=>{location.replace('about:blank');},150);
@@ -146,9 +147,51 @@ function showFront(){
 // --- nabídka po Esc: uprostřed obrazovky ---
 function openPauseMenu(){
  if(editorMode||(typeof editorReturn!=='undefined'&&editorReturn))return basePauseMenu.apply(this,arguments);
- gameMenu('Menu města','',[['Uložit',saveGame],['Načíst',loadGame],['Hlavní menu',showFront],['Tipy',showTips],['Nastavení',openSettings],['Zavřít',()=>{}]]);
+ gameMenu('Menu města','',[['Uložit',saveGame],['Načíst',loadGame],['Hlavní menu',showFront],['Tipy',showTips],['Nastavení',openSettings],['Zpětná vazba',openFeedback],['Zavřít',()=>{}]]);
  const bs=document.querySelectorAll('#game-dialog-body button'),z=bs[bs.length-1];
  if(z&&z.textContent==='Zavřít'){const sp=document.createElement('span');sp.textContent='(Esc)';sp.style.cssText='position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:11px;opacity:.6';z.style.position='relative';z.appendChild(sp);}
+}
+// --- zpětná vazba: formulář, odeslání jako GitHub issue nebo zkopírování textu ---
+const FEEDBACK_REPO='Mr-Kothy/Mud-and-Slop';
+function feedbackInfo(){
+ const L=['Verze hry: '+GAME_VERSION,'Prohlížeč: '+navigator.userAgent,'Okno: '+innerWidth+'×'+innerHeight+' (dpr '+(devicePixelRatio||1)+')'];
+ try{L.push('Stav: '+(frontOpen()?'hlavní menu':'ve hře')+(typeof missionId!=='undefined'&&missionId!==null?', mise '+missionId:', volná hra')+', mapa '+mapW+'×'+mapH);}catch(_){}
+ try{if(!frontOpen()&&state)L.push('Město: zlato '+Math.round(state.gold)+(state.speed!==undefined?', rychlost '+state.speed:''));}catch(_){}
+ return L.join('\n');
+}
+function feedbackForm(onBack){
+ const f=document.createElement('div');f.className='front-stack feedback-form';f.style.cssText='display:flex;flex-direction:column;gap:8px;text-align:left;width:100%';
+ const css='font:13px Georgia,serif;background:#1d1a14;color:#eee2ca;border:1px solid #6b5a3a;border-radius:3px;padding:7px;width:100%;box-sizing:border-box';
+ const sel=document.createElement('select');sel.style.cssText=css;for(const k of ['Chyba','Nápad','Vyvážení hry','Jiné']){const o=document.createElement('option');o.textContent=k;sel.appendChild(o);}
+ const ta=document.createElement('textarea');ta.rows=6;ta.maxLength=3000;ta.placeholder='Popiš, co se stalo, nebo co bys změnil…';ta.style.cssText=css+';resize:vertical;min-height:90px';
+ const lab=document.createElement('label');lab.style.cssText='font:12px Georgia,serif;color:#cdbb97;display:flex;gap:6px;align-items:center;cursor:pointer';
+ const chk=document.createElement('input');chk.type='checkbox';chk.checked=true;lab.append(chk,'Přiložit údaje o hře (verze, prohlížeč, rozlišení)');
+ const msg=document.createElement('div');msg.style.cssText='font:12px Georgia,serif;color:#cdbb97;min-height:15px';
+ for(const el of [ta,sel,chk])for(const ev of ['keydown','keyup','keypress'])el.addEventListener(ev,e=>e.stopPropagation());
+ const text=()=>{let s=ta.value.trim();if(chk.checked)s+=(s?'\n\n':'')+'---\n'+feedbackInfo();return s;};
+ const copy=async()=>{try{await navigator.clipboard.writeText('['+sel.value+'] '+text());return true;}catch(_){ta.select();try{return document.execCommand('copy');}catch(__){return false;}}};
+ const mkb=(t,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=fn;return b;};
+ const send=mkb('Odeslat přes GitHub',async()=>{
+  if(!ta.value.trim()){msg.textContent='Napiš nejdřív pár slov.';ta.focus();return;}
+  const title='['+sel.value+'] '+ta.value.trim().split('\n')[0].slice(0,70);let body=text();if(body.length>6000)body=body.slice(0,6000)+'…';
+  const url='https://github.com/'+FEEDBACK_REPO+'/issues/new?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(body);
+  const ok=await copy();window.open(url,'_blank','noopener');
+  msg.textContent='Otevřela se stránka GitHubu (potřebuješ účet).'+(ok?' Text je i ve schránce.':'');
+ });
+ const cp=mkb('Zkopírovat text',async()=>{msg.textContent=ta.value.trim()?((await copy())?'Zkopírováno do schránky.':'Kopírování se nepodařilo, označ text ručně.'):'Napiš nejdřív pár slov.';});
+ f.append(sel,ta,lab,send,cp,mkb('Zpět',onBack),msg);
+ return f;
+}
+function showFeedback(){
+ const c=frontButtons('<h1>Zpětná vazba</h1><div id="front-fb"></div>');
+ c.querySelector('#front-fb').appendChild(feedbackForm(showFront));
+ gameDialog.hidden=true;
+}
+function openFeedback(){
+ gameDialog.hidden=false;gameDialog.classList.add('pause-menu');
+ const ttl=document.getElementById('game-dialog-title'),body=document.getElementById('game-dialog-body');
+ if(ttl)ttl.textContent='Zpětná vazba';
+ body.replaceChildren(feedbackForm(()=>{openPauseMenu();}));
 }
 // --- na hlavní obrazovce žádný hover nad městem ---
 window.addEventListener('mousemove',e=>{if(frontOpen()){try{hoverTile=null;}catch(_){}e.stopImmediatePropagation();}},true);

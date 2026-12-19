@@ -51,7 +51,7 @@ function baseCanPlace(x,y,type){
  const cell=getTile(x,y);if(type==='stoneroad'){if(!cell)return false;if(cell.building==='road')return !cell.paved&&!cell.bridge&&!cell.gate&&!cell.defGate;if(cell.terrain==='water')return false;return canPlace(x,y,'road');}if(MONUMENTS[type]&&state.grid.some(r=>r.some(q=>q.building===type&&!q.owner)))return false;if(isManor(type)&&!editorMode&&(!manorUnlocked()||!state.grid.flat().some(t=>t.building==='palace')))return false;if((type==='hunt'||type==='fowler')&&!editorMode&&!nearResource(x,y,'forest'))return false;if(type==='apiary'&&!editorMode&&meadowCount(x,y)<1)return false;if((type==='wharf'||type==='fisher')&&(!cell||!neighbors(x,y).some(q=>q.terrain==='water'&&!q.bridge)))return false;if(type==='wharf'&&(!cell||!neighbors(x,y).some(q=>q.terrain==='water'&&!q.bridge)))return false;if(type==='claypit'&&!['fertile','marsh'].includes(cell?.terrain))return false;if(type==='palace'&&state.grid.flat().some(t=>t.building==='palace'))return false;if(type==='wall'&&cell?.building==='road')return !cell.bridge&&!cell.defGate;
  if(!editorMode&&type==='house'&&!houseRoad(x,y))return false;
  if(PLOTS[type]&&!hostFor(x,y,type))return false;if(type==='hives'&&!editorMode){const hh=hostFor(x,y,type);if(meadowCount(hh.x,hh.y,[cell])<1)return false;}
- if(!editorMode&&type==='wood'&&(!nearResource(x,y,'forest')||!hasRoadAccess(x,y)))return false;
+ if(!editorMode&&type==='wood'&&(!nearResource(x,y,'forest')||!placeRoadAccess(x,y,'wood')))return false;
  if(type==='quarry')return !!cell&&cell.terrain==='rock'&&!cell.building&&!cell.owner&&!cell.ruin;
  return area(x,y,type).every(q=>q&&!q.building&&!q.owner&&!q.ruin&&(q.terrain!=='water'||type==='road')&&q.terrain!=='rock'&&(!q.slope||type==='road'||type==='wall'||SLOPE_OK.includes(type))&&(['road','wall'].includes(type)||SLOPE_OK.includes(type)||q.elevation===getTile(x,y).elevation));
 }
@@ -67,7 +67,7 @@ function baseWhyNot(x,y,type){
  if(type==='quarry'&&cell.terrain!=='rock')return 'Kamenolom lze založit jen na volné skále.';
  if((type==='hunt'||type==='wood'||type==='fowler')&&!editorMode&&!nearResource(x,y,'forest'))return 'Do tří kroků chybí les.';
  if(type==='apiary'&&!editorMode&&meadowCount(x,y)<1)return 'Včelín potřebuje volné louky do tří políček.';
- if(type==='wood'&&!editorMode&&!hasRoadAccess(x,y))return 'Dřevorubec potřebuje cestu přímo u stavby.';
+ if(type==='wood'&&!editorMode&&!placeRoadAccess(x,y,'wood'))return 'Dřevorubec potřebuje cestu přímo u stavby.';
  if(type==='house'&&!editorMode&&!houseRoad(x,y))return 'Dům musí stát nejvýš dva kroky od cesty.';
  if(type==='hives'&&hostFor(x,y,type)&&!editorMode&&meadowCount(hostFor(x,y,type).x,hostFor(x,y,type).y,[cell])<1)return 'Úl by zastavěl poslední louku v dosahu včelína. Včelám musí nějaká zůstat.';
  if(PLOTS[type]&&!hostFor(x,y,type)){const hn=TOOLS.find(d=>d.id===PLOTS[type].host)?.name||'budovu';return `Musí ležet do ${PLOTS[type].range===1?'sousedního políčka':PLOTS[type].range+' polí'} od stavby: ${hn.toLowerCase()}.`;}
@@ -129,6 +129,8 @@ function clearPlot(t){for(const q of area(t.x,t.y,t.building)){if(q) delete q.ow
 function rampInto(road,q){return !!road.slope&&q.elevation===road.elevation+1&&road.x+road.slope[0]===q.x&&road.y+road.slope[1]===q.y;}
 function roadTouches(road,cell){return road.building==='road'&&((!road.slope&&road.elevation===cell.elevation)||rampInto(road,cell));}
 function adjacentRoads(x,y){const t=getTile(x,y);if(!t||!t.building)return [];const tiles=area(x,y,t.building);return perimeter(x,y).filter(r=>r.building==='road'&&tiles.some(c=>Math.abs(c.x-r.x)+Math.abs(c.y-r.y)===1&&roadTouches(r,c)));}
+// Přístup k cestě pro budovu, která ještě nestojí (hasRoadAccess čte stojící budovu na políčku).
+function placeRoadAccess(x,y,type){const tiles=area(x,y,type).filter(Boolean);const ring=[...new Set(tiles.flatMap(q=>neighbors(q.x,q.y)))].filter(q=>!tiles.includes(q));return ring.some(r=>r.building==='road'&&tiles.some(c=>Math.abs(c.x-r.x)+Math.abs(c.y-r.y)===1&&roadTouches(r,c)));}
 function hasRoadAccess(x, y) {
   if(getTile(x,y)?.building==='house')return area(x,y,'house').some(q=>houseRoad(q.x,q.y));
   return adjacentRoads(x,y).length>0;
