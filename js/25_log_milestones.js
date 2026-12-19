@@ -63,6 +63,18 @@ function closeDetail(){animalDetail=null;calendarOpen=false;saintsOpen=false;det
 document.getElementById('detail-close').onclick=closeDetail;
 
 // Zásoby ve skladu a sýpce: 1 ikona na 20 jednotek (drawPiles v 15_building_render.js); přesné počty v popupu.
+// Zavřený sklad a sýpka (střecha dole): zásoby ani lidé se nesmějí ukazovat. Uvnitř je vidět jen při zvednuté střeše.
+{
+ const piles=drawPiles,walkers=drawWalkers;
+ drawPiles=function(t,z){if(!roofLift(t))return;return piles.apply(this,arguments);};
+ const inClosedStore=w=>{
+  try{
+   const f=walkerProgress(w),q=getTile(Math.round(w.x+(w.tx-w.x)*f),Math.round(w.y+(w.ty-w.y)*f));if(!q)return false;
+   const r=root(q);return !!r&&(r.building==='yard'||r.building==='granary')&&!(r.construction<100)&&!roofLift(r);
+  }catch(e){return false;}
+ };
+ drawWalkers=function(group){return walkers.call(this,(group||state.walkers).filter(w=>!inClosedStore(w)));};
+}
 
 // Preserve the parchment texture without the decorative rose.
 function drawMapBackdrop(){
