@@ -193,6 +193,58 @@ document.getElementById('detail-close').onclick=closeDetail;
  };
 }
 
+// Popup nad skladem, sýpkou, palácem a hospodářstvím: kompaktní, vlastní vykreslení (popup z 36_game_rules.js se potlačí).
+{
+ const LAB={bread:'Chléb',saltfish:'Solené maso',saltmeat:'Solené maso',ham:'Uzené maso',meat:'Maso',food:'Jídlo',grain:'Obilí',wood:'Dřevo',stone:'Kámen',gold:'Groše',rye:'Žito',wheat:'Pšenice',flax:'Len',hops:'Chmel',madder:'Mořena',beer:'Pivo'};
+ const pool=[];let used=0;
+ const lbl=(text,x,y,right,size)=>{
+  const box=document.getElementById('hud-labels');if(!box)return;
+  let el=pool[used];
+  if(!el){el=document.createElement('div');el.style.cssText='position:absolute;white-space:nowrap;pointer-events:none;font-family:Georgia,serif;line-height:1;z-index:6;text-shadow:0 1px 0 rgba(0,0,0,.55)';box.appendChild(el);pool[used]=el;}
+  used++;
+  const rx=(canvas.clientWidth||canvas.width*2)/canvas.width,ry=(canvas.clientHeight||canvas.height*2)/canvas.height;
+  el.textContent=text;el.style.fontSize=Math.round(size*rx)+'px';el.style.left=Math.round(x*rx)+'px';el.style.top=Math.round(y*ry)+'px';el.style.color='#eee2ca';el.style.transform=right?'translate(-100%,-50%)':'translateY(-50%)';el.hidden=false;
+ };
+ const popup2=()=>{
+  if(frontOpen()||!hoverTile)return;
+  const t=root(getTile(hoverTile.x,hoverTile.y));
+  if(!t||!t.building||!roofLift(t)||t.construction<100||t.ruin)return;
+  const src={
+   granary:()=>granaryRows(t),
+   yard:()=>[['wood',t.timber],['stone',t.stone],['grain',t.grain],['hops',t.hops]],
+   palace:()=>[['gold',state.gold]],
+   farm:()=>[['rye',t.store&&t.store.rye],['wheat',t.store&&t.store.wheat],['flax',t.store&&t.store.flax],['hops',t.store&&t.store.hops],['madder',t.store&&t.store.madder]]
+  }[t.building];
+  if(!src)return;
+  const rows=src().map(([id,v])=>[id,Math.floor(v||0)]).filter(([,n])=>n>0);
+  if(!rows.length)return;
+  const k=.43,W=205*k,Hh=(rows.length*25+8)*k;
+  const [w,h]=dims(t.building,t.rotation||0),p=gridToScreen(t.x+(w-1)/2,t.y+(h-1)/2);
+  const x=Math.max(2,Math.min(canvas.width-W-2,p.x-W/2)),y=Math.max(2,Math.min(canvas.height-Hh-2,p.y+18*cam.zoom));
+  ctx.save();ctx.globalAlpha=1;
+  ctx.fillStyle='#252219';ctx.fillRect(x,y,W,Hh);
+  ctx.strokeStyle='#a18b64';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,W-1,Hh-1);
+  ctx.strokeStyle='rgba(161,139,100,.28)';ctx.strokeRect(x+2.5,y+2.5,W-5,Hh-5);
+  rows.forEach(([id,n],i)=>{
+   const Y=y+(16+i*25)*k;
+   resourceModel(id,x+19*k,Y+8*k,1.6*k);
+   lbl(LAB[id]||id,x+36*k,Y,false,12*k);
+   lbl(String(n),x+W-8*k,Y,true,12*k);
+  });
+  ctx.restore();
+ };
+ const install=()=>{
+  const orig=storageOverlayHook;
+  storageOverlayHook=function(){
+   const ht=hoverTile;hoverTile=null;
+   try{if(orig)orig.apply(this,arguments);}finally{hoverTile=ht;}
+   used=0;
+   try{popup2();}finally{for(let i=used;i<pool.length;i++)pool[i].hidden=true;}
+  };
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install);else install();
+}
+
 // Preserve the parchment texture without the decorative rose.
 function drawMapBackdrop(){
  if(!fastGraphics()&&!paper){paper=document.createElement('canvas');paper.width=96;paper.height=96;const c=paper.getContext('2d');c.fillStyle='#382f24';c.fillRect(0,0,96,96);for(let i=0;i<3400;i++){const x=(i*67+i*i*17)%96,y=(i*41+i*i*7)%96;c.fillStyle=i%2?'#524333':'#221d17';c.globalAlpha=.18+(i%7)*.035;c.fillRect(x,y,1+i%3,1);}}
